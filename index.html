@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>My Journal</title><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2b2420"><meta name="apple-mobile-web-app-title" content="Journal">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--desk:#2b2420;--ink:#2a2118;--cover:#5a2f26;--gold:#d9b36c;--chrome:#e9dcc3;--chrome-d:#c9b793;box-sizing:border-box}
 *{box-sizing:inherit}
-html,body{height:100dvh;margin:0;background:var(--desk);color:var(--chrome);font-family:Fraunces,Georgia,serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+html,body{height:100dvh;margin:0;background:var(--desk);color:var(--chrome);font-family:Fraunces,Georgia,serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #app{height:100dvh;display:flex}
 #cover{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#dff0fa;transition:opacity .5s}
 #cover.open{opacity:0;pointer-events:none}
@@ -29,7 +29,7 @@ aside::-webkit-scrollbar{display:none}
 #float .tools .row{gap:8px;flex:none}
 #float .btn{flex:none;padding:6px 12px;min-height:34px}
 #float.min .tools{display:none}
-#pnav{position:fixed;z-index:10;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:6px 10px;overflow:visible;background:#2b2420e6;backdrop-filter:blur(6px);border:1px solid #fff3;border-radius:999px;box-shadow:0 8px 24px #000a;touch-action:none}
+#pnav{flex-wrap:wrap;position:fixed;z-index:10;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:6px 10px;overflow:visible;background:#2b2420e6;backdrop-filter:blur(6px);border:1px solid #fff3;border-radius:999px;box-shadow:0 8px 24px #000a;touch-action:none}
 #pnav .btn{flex:none;min-height:38px;padding:6px 14px}
 #pnav #lbl{border:0;background:transparent;color:var(--chrome);font:600 12px Fraunces,serif;cursor:pointer;white-space:nowrap;padding:0 4px;opacity:.9}
 #pnav.min .btn{display:none}#pnav.min{padding:4px 12px}
@@ -42,7 +42,7 @@ aside::-webkit-scrollbar{display:none}
 .tab.on{opacity:1;background:#efe3c8;transform:translateX(8px)}
 /* spread */
 #stage{position:relative;flex:1;min-width:0;overflow:hidden}
-#spread{position:absolute;left:50%;top:50%;width:1180px;height:820px;margin:-410px 0 0 -590px;transform:scale(var(--s,1));transform-origin:center;display:flex;box-shadow:0 10px 40px #000a;border-radius:4px}
+#spread{position:absolute;left:50%;top:50%;width:1180px;height:820px;margin:-410px 0 0 -590px;transform:translateX(calc(var(--s,1) * -65px)) scale(var(--s,1));transform-origin:center;display:flex;box-shadow:0 10px 40px #000a;border-radius:4px}
 #spread::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 5%);width:10%;background:linear-gradient(90deg,transparent,#3a2a1a40 45%,#2a1c1066 50%,#3a2a1a40 55%,transparent);pointer-events:none;z-index:6}
 .pg{flex:1;position:relative;container-type:size;background:#fcfcfa;touch-action:none;overflow:hidden;color:var(--ink)}
 .pg.L{border-radius:4px 0 0 4px}.pg.R{border-radius:0 4px 4px 0}
@@ -98,6 +98,11 @@ aside::-webkit-scrollbar{display:none}
 #ctabs .tab{background:var(--tc);color:#fff;border:0;border-left:0;border-radius:0 10px 10px 0;font:600 12px/1.15 Inter,system-ui,sans-serif;padding:9px 10px;opacity:1;box-shadow:1px 2px 4px #0006,inset 0 1px 0 #ffffff40;text-shadow:0 1px 1px #0004}
 #ctabs .tab.on{transform:translateX(8px);filter:brightness(1.12)}
 #ctabs .tab:hover{filter:brightness(1.15)}
+#stabs{position:absolute;left:100%;top:4%;bottom:4%;width:134px;margin-left:-4px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:none;padding:2px 18px 2px 0;z-index:2;touch-action:pan-y}
+#stabs::-webkit-scrollbar{display:none}
+#stabs .tab{flex:none;background:var(--tc);color:#fff;border:0;border-radius:0 12px 12px 0;font:600 13px/1.15 Inter,system-ui,sans-serif;padding:10px 12px;opacity:1;text-align:left;word-break:break-word;box-shadow:1px 2px 5px #0006,inset 0 1px 0 #ffffff40;text-shadow:0 1px 1px #0004}
+#stabs .tab.on{transform:translateX(12px);filter:brightness(1.12)}
+#stabs .tab.add{background:#ffffff1a;color:var(--chrome);border:1.5px dashed #fff5;border-left:0;box-shadow:none;text-shadow:none;font-weight:500}
 body.writing .txt,body.writing .ptitle{pointer-events:none;-webkit-user-select:none;user-select:none}
 body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:.35;pointer-events:none}
 #modes .btn{min-width:84px}
@@ -115,7 +120,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 </div></div>
 <div id="app">
 
-<div id="stage"><div id="spread"></div></div>
+<div id="stage"><div id="spread"><nav id="stabs" aria-label="Topics"></nav></div></div>
 <button id="home" type="button" aria-label="Close book and go to cover">⌂ Home</button>
 <div id="float" role="toolbar" aria-label="Ink tools">
  <button id="grip" type="button" aria-label="Show or hide tools" aria-expanded="false">⠿ Tools ▾</button>
@@ -128,6 +133,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
   </div>
   <div class="row" id="modes"><button class="btn on" id="mType">⌨ Type</button><button class="btn" id="mWrite">✎ Write</button></div>
   <div class="row"><button class="btn" id="era">Eraser</button><button class="btn" id="undo">Undo</button></div>
+  <div class="row"><button class="btn" id="addTopic">+ Topic</button><button class="btn" id="remTopic">− Topic</button></div>
   <button class="btn" id="clr">Clear ink</button>
  </div>
 </div>
@@ -137,6 +143,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
  <button id="lbl" type="button" aria-label="Show or hide page controls"></button>
  <button class="btn" id="next" aria-label="Next pages">Next ›</button>
  <button class="btn" id="add">+ Add pages</button>
+ <button class="btn" id="rem">− Remove pages</button>
 </aside>
 </div>
 <script>
@@ -145,6 +152,10 @@ const KEY="journal.v1";
 const blank=()=>({t:"",x:"",d:new Date().toISOString().slice(0,10),k:[]});
 let D;try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!D||!D.s)D={s:SECTIONS.map(()=>[blank(),blank()]),cs:0,cp:0};
+if(!Array.isArray(D.sec)||!D.sec.length)D.sec=SECTIONS.map(x=>x.slice());
+while(D.s.length<D.sec.length)D.s.push([blank(),blank()]);
+D.s.length=D.sec.length;if(!D.sec[D.cs])D.cs=0;
+const PALETTE=["#b4552d","#2d6bb4","#8a2d4a","#c2417a","#2f7a4a","#6a4ab0","#b08a2d","#2d8a8a","#c2691e","#3a7a9a","#7a8a2d","#8a4a2d"];
 D.s.forEach(a=>{while(a.length%2)a.push(blank())});D.cp=(D.cp||0)&~1;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
 const $=id=>document.getElementById(id);
@@ -152,7 +163,7 @@ let color="#1d2b4a",erase=false;
 function fmt(d){return new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
 function mk(side){
  const el=document.createElement("div");el.className="pg "+side;
- el.innerHTML='<div class="inner"><div class="head"><input class="ptitle" maxlength="40" placeholder="Page title"><span class="pdate"></span></div><div class="box"><textarea class="txt" spellcheck="false" placeholder="Type inside this box. Draw anywhere with your Pencil."></textarea><span class="full">Page full</span></div></div><canvas class="ink"></canvas><div class="pno"></div>';
+ el.innerHTML='<div class="inner"><div class="head"><input class="ptitle" maxlength="40"><span class="pdate"></span></div><div class="box"><textarea class="txt" spellcheck="false"></textarea><span class="full">Page full</span></div></div><canvas class="ink"></canvas><div class="pno"></div>';
  const o={el,cv:el.querySelector(".ink"),txt:el.querySelector(".txt"),ttl:el.querySelector(".ptitle"),full:el.querySelector(".full"),date:el.querySelector(".pdate"),no:el.querySelector(".pno"),data:null,cur:null,last:""};
  o.ctx=o.cv.getContext("2d");
  el.addEventListener("pointerdown",e=>{
@@ -189,18 +200,32 @@ function redraw(o){o.ctx.clearRect(0,0,o.cv.width,o.cv.height);o.data.k.forEach(
 function sizeCanvas(o){const r=o.el.getBoundingClientRect(),d=devicePixelRatio||1;o.cv.width=Math.round(r.width*d);o.cv.height=Math.round(r.height*d);if(o.data)redraw(o)}
 const pages=[mk("L"),mk("R")];
 function render(){
- ["ctabs"].forEach(id=>{const c=$(id);c.innerHTML="";SECTIONS.forEach((s,i)=>{const b=document.createElement("button");b.className="tab"+(i==D.cs?" on":"");b.textContent=s[0];b.style.setProperty("--tc",s[1]);b.onclick=e=>{e.stopPropagation();D.cs=i;D.cp=0;save();render();if(id=="ctabs")openBook()};c.appendChild(b)})});
- const n=D.s[D.cs].length,name=SECTIONS[D.cs][0];$("spread").style.setProperty("--ac",SECTIONS[D.cs][1]);
+ ["ctabs","stabs"].forEach(id=>{const c=$(id),sc=c.scrollTop;c.innerHTML="";D.sec.forEach((s,i)=>{const b=document.createElement("button");b.className="tab"+(i==D.cs?" on":"");b.textContent=s[0];b.style.setProperty("--tc",s[1]);b.onclick=e=>{e.stopPropagation();D.cs=i;D.cp=0;save();render();if(id=="ctabs")openBook()};c.appendChild(b)});
+  if(id=="stabs"){const a=document.createElement("button");a.className="tab add";a.textContent="+ Topic";a.onclick=e=>{e.stopPropagation();addTopic()};c.appendChild(a);c.scrollTop=sc}});
+ const n=D.s[D.cs].length,name=D.sec[D.cs][0];$("spread").style.setProperty("--ac",D.sec[D.cs][1]);
  pages.forEach((o,i)=>{
   const idx=D.cp+i;o.data=D.s[D.cs][idx];
   o.ttl.value=o.data.t;o.txt.value=o.data.x;o.last=o.data.x;o.date.textContent=fmt(o.data.d);
   o.no.textContent=name+" · "+(idx+1);o.full.classList.remove("on");sizeCanvas(o);
  });
  $("lbl").textContent="Pages "+(D.cp+1)+"–"+(D.cp+2)+" of "+n;
- $("prev").style.opacity=D.cp==0?.4:1;$("next").style.opacity=D.cp+2>=n?.4:1;
+ $("prev").style.opacity=D.cp==0?.4:1;$("next").style.opacity=D.cp+2>=n?.4:1;$("rem").style.opacity=n<=2?.4:1;$("remTopic").style.opacity=D.sec.length<=1?.4:1;
 }
 $("prev").onclick=()=>{if(D.cp>0){D.cp-=2;save();render()}};
 $("next").onclick=()=>{if(D.cp+2<D.s[D.cs].length){D.cp+=2;save();render()}};
+$("rem").onclick=()=>{const n=D.s[D.cs].length;if(n<=2)return;
+ if(!confirm("Remove pages "+(D.cp+1)+"–"+(D.cp+2)+" of "+D.sec[D.cs][0]+"? Their text and ink will be deleted."))return;
+ D.s[D.cs].splice(D.cp,2);D.cp=Math.max(0,Math.min(D.cp,D.s[D.cs].length-2));save();render()};
+function addTopic(){
+ const nm=(prompt("New topic name")||"").trim().slice(0,28);if(!nm)return;
+ const used=D.sec.map(x=>x[1]),col=PALETTE.find(c=>!used.includes(c))||PALETTE[D.sec.length%PALETTE.length];
+ D.sec.push([nm,col]);D.s.push([blank(),blank()]);D.cs=D.sec.length-1;D.cp=0;save();render();
+ const t=$("stabs");t.scrollTop=t.scrollHeight}
+function removeTopic(){
+ if(D.sec.length<=1)return;
+ if(!confirm("Remove topic \""+D.sec[D.cs][0]+"\" and all its pages? This cannot be undone."))return;
+ D.sec.splice(D.cs,1);D.s.splice(D.cs,1);D.cs=Math.min(D.cs,D.sec.length-1);D.cp=0;save();render()}
+$("addTopic").onclick=addTopic;$("remTopic").onclick=removeTopic;
 $("add").onclick=()=>{D.s[D.cs].push(blank(),blank());D.cp=D.s[D.cs].length-2;save();render()};
 document.querySelectorAll(".sw").forEach(b=>b.onclick=()=>{color=b.dataset.c;erase=false;$("era").classList.remove("on");document.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x==b))});
 $("era").onclick=()=>{erase=!erase;$("era").classList.toggle("on",erase)};
@@ -208,7 +233,11 @@ $("undo").onclick=()=>{pages.forEach(o=>{});const t=lastTouched||pages[1];t.data
 let lastTouched=null;pages.forEach(o=>o.el.addEventListener("pointerdown",()=>lastTouched=o,true));
 $("clr").onclick=()=>{if(confirm("Clear all ink on both visible pages? Typed text stays.")){pages.forEach(o=>{o.data.k=[];redraw(o)});save()}};
 addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click()});
-function fit(){const k=Math.min(innerWidth/1180,innerHeight/820);$("spread").style.setProperty("--s",k);pages.forEach(sizeCanvas)}
+function fit(){const k=Math.min(innerWidth/1310,innerHeight/820);$("spread").style.setProperty("--s",k);pages.forEach(sizeCanvas)}
+["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+document.addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["+","-","=","0"].includes(e.key))e.preventDefault()});
 addEventListener("resize",fit);addEventListener("orientationchange",()=>setTimeout(fit,200));
 const openBook=()=>$("cover").classList.add("open");
 $("home").onclick=()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();$("cover").classList.remove("open")};
@@ -229,7 +258,7 @@ $("bk").onclick=openBook;$("bk").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")o
  set(T,true);set(N,true);
 })();
 function setMode(m){D.mode=m;save();const w=m==="write";document.body.classList.toggle("writing",w);$("mType").classList.toggle("on",!w);$("mWrite").classList.toggle("on",w);$("mType").setAttribute("aria-pressed",!w);$("mWrite").setAttribute("aria-pressed",w);
- pages.forEach(o=>{o.txt.readOnly=w;o.ttl.readOnly=w;o.txt.placeholder=w?"Write here with your Apple Pencil":"Start typing here…"});
+ pages.forEach(o=>{o.txt.readOnly=w;o.ttl.readOnly=w});
  if(w&&document.activeElement&&document.activeElement.blur)document.activeElement.blur()}
 $("mType").onclick=()=>setMode("type");$("mWrite").onclick=()=>setMode("write");
 setMode(D.mode==="write"?"write":"type");
