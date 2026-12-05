@@ -244,9 +244,15 @@ $("undo").onclick=()=>{pages.forEach(o=>{});const t=lastTouched||pages[1];t.data
 let lastTouched=null;pages.forEach(o=>o.el.addEventListener("pointerdown",()=>lastTouched=o,true));
 $("clr").onclick=()=>{if(confirm("Clear all ink on both visible pages? Typed text stays.")){pages.forEach(o=>{o.data.k=[];redraw(o)});save()}};
 addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click()});
-function fit(){const h=$("home");$("float").style.left=(h.offsetLeft+h.offsetWidth+8)+"px";pages.forEach(sizeCanvas)}
+function fullH(){let h=innerHeight;
+ if(navigator.standalone||(matchMedia&&matchMedia("(display-mode: standalone)").matches)){
+  const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);
+  h=Math.max(h,innerWidth>innerHeight?a:b)}
+ return h}
+function fit(){const ap=$("app");ap.style.bottom="auto";ap.style.height=fullH()+"px";const h=$("home");$("float").style.left=(h.offsetLeft+h.offsetWidth+8)+"px";pages.forEach(sizeCanvas)}
 if(window.ResizeObserver)new ResizeObserver(()=>pages.forEach(sizeCanvas)).observe($("spread"));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+addEventListener("pageshow",()=>{fit();setTimeout(fit,300)});
 ["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 document.addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
