@@ -101,6 +101,7 @@ aside::-webkit-scrollbar{display:none}
 #stabs{position:absolute;left:100%;top:4%;bottom:4%;width:134px;margin-left:-4px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:none;padding:2px 18px 2px 0;z-index:2;touch-action:pan-y}
 #stabs::-webkit-scrollbar{display:none}
 #stabs .tab{flex:none;background:var(--tc);color:#fff;border:0;border-radius:0 12px 12px 0;font:600 13px/1.15 Inter,system-ui,sans-serif;padding:10px 12px;opacity:1;text-align:left;word-break:break-word;box-shadow:1px 2px 5px #0006,inset 0 1px 0 #ffffff40;text-shadow:0 1px 1px #0004}
+#stabs .tab .x{float:right;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:-3px -4px -3px 6px;border-radius:50%;background:#0007;font-size:16px;line-height:1}
 #stabs .tab.on{transform:translateX(12px);filter:brightness(1.12)}
 #stabs .tab.add{background:#ffffff1a;color:var(--chrome);border:1.5px dashed #fff5;border-left:0;box-shadow:none;text-shadow:none;font-weight:500}
 body.writing .txt,body.writing .ptitle{pointer-events:none;-webkit-user-select:none;user-select:none}
@@ -155,6 +156,7 @@ if(!D||!D.s)D={s:SECTIONS.map(()=>[blank(),blank()]),cs:0,cp:0};
 if(!Array.isArray(D.sec)||!D.sec.length)D.sec=SECTIONS.map(x=>x.slice());
 while(D.s.length<D.sec.length)D.s.push([blank(),blank()]);
 D.s.length=D.sec.length;if(!D.sec[D.cs])D.cs=0;
+let editTabs=false;
 const PALETTE=["#b4552d","#2d6bb4","#8a2d4a","#c2417a","#2f7a4a","#6a4ab0","#b08a2d","#2d8a8a","#c2691e","#3a7a9a","#7a8a2d","#8a4a2d"];
 D.s.forEach(a=>{while(a.length%2)a.push(blank())});D.cp=(D.cp||0)&~1;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
@@ -200,8 +202,11 @@ function redraw(o){o.ctx.clearRect(0,0,o.cv.width,o.cv.height);o.data.k.forEach(
 function sizeCanvas(o){const r=o.el.getBoundingClientRect(),d=devicePixelRatio||1;o.cv.width=Math.round(r.width*d);o.cv.height=Math.round(r.height*d);if(o.data)redraw(o)}
 const pages=[mk("L"),mk("R")];
 function render(){
- ["ctabs","stabs"].forEach(id=>{const c=$(id),sc=c.scrollTop;c.innerHTML="";D.sec.forEach((s,i)=>{const b=document.createElement("button");b.className="tab"+(i==D.cs?" on":"");b.textContent=s[0];b.style.setProperty("--tc",s[1]);b.onclick=e=>{e.stopPropagation();D.cs=i;D.cp=0;save();render();if(id=="ctabs")openBook()};c.appendChild(b)});
-  if(id=="stabs"){const a=document.createElement("button");a.className="tab add";a.textContent="+ Topic";a.onclick=e=>{e.stopPropagation();addTopic()};c.appendChild(a);c.scrollTop=sc}});
+ ["ctabs","stabs"].forEach(id=>{const c=$(id),sc=c.scrollTop;c.innerHTML="";D.sec.forEach((s,i)=>{const b=document.createElement("button");b.className="tab"+(i==D.cs?" on":"");b.textContent=s[0];b.style.setProperty("--tc",s[1]);b.onclick=e=>{e.stopPropagation();D.cs=i;D.cp=0;save();render();if(id=="ctabs")openBook()};
+  if(id=="stabs"&&editTabs){const x=document.createElement("span");x.className="x";x.textContent="×";x.setAttribute("aria-label","Delete topic "+s[0]);x.onclick=e=>{e.stopPropagation();removeTopic(i)};b.appendChild(x)}
+  c.appendChild(b)});
+  if(id=="stabs"){const a=document.createElement("button");a.className="tab add";a.textContent="+ Topic";a.onclick=e=>{e.stopPropagation();addTopic()};c.appendChild(a);
+   const ed=document.createElement("button");ed.className="tab add";ed.textContent=editTabs?"✓ Done":"✎ Edit topics";ed.onclick=e=>{e.stopPropagation();editTabs=!editTabs;render()};c.appendChild(ed);c.scrollTop=sc}});
  const n=D.s[D.cs].length,name=D.sec[D.cs][0];$("spread").style.setProperty("--ac",D.sec[D.cs][1]);
  pages.forEach((o,i)=>{
   const idx=D.cp+i;o.data=D.s[D.cs][idx];
@@ -221,11 +226,14 @@ function addTopic(){
  const used=D.sec.map(x=>x[1]),col=PALETTE.find(c=>!used.includes(c))||PALETTE[D.sec.length%PALETTE.length];
  D.sec.push([nm,col]);D.s.push([blank(),blank()]);D.cs=D.sec.length-1;D.cp=0;save();render();
  const t=$("stabs");t.scrollTop=t.scrollHeight}
-function removeTopic(){
+function removeTopic(i=D.cs){
  if(D.sec.length<=1)return;
- if(!confirm("Remove topic \""+D.sec[D.cs][0]+"\" and all its pages? This cannot be undone."))return;
- D.sec.splice(D.cs,1);D.s.splice(D.cs,1);D.cs=Math.min(D.cs,D.sec.length-1);D.cp=0;save();render()}
-$("addTopic").onclick=addTopic;$("remTopic").onclick=removeTopic;
+ if(!confirm("Remove topic \""+D.sec[i][0]+"\" and all its pages? This cannot be undone."))return;
+ D.sec.splice(i,1);D.s.splice(i,1);
+ if(i<D.cs)D.cs--;else if(i==D.cs){D.cs=Math.min(D.cs,D.sec.length-1);D.cp=0}
+ if(D.sec.length<=1)editTabs=false;
+ save();render()}
+$("addTopic").onclick=addTopic;$("remTopic").onclick=()=>removeTopic();
 $("add").onclick=()=>{D.s[D.cs].push(blank(),blank());D.cp=D.s[D.cs].length-2;save();render()};
 document.querySelectorAll(".sw").forEach(b=>b.onclick=()=>{color=b.dataset.c;erase=false;$("era").classList.remove("on");document.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x==b))});
 $("era").onclick=()=>{erase=!erase;$("era").classList.toggle("on",erase)};
