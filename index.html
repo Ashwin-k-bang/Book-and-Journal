@@ -34,8 +34,8 @@ aside::-webkit-scrollbar{display:none}
 #pnav #lbl{border:0;background:transparent;color:var(--chrome);font:600 12px Fraunces,serif;cursor:pointer;white-space:nowrap;padding:0 4px;opacity:.9}
 #pnav.min .btn{display:none}#pnav.min{padding:4px 12px}
 #float,#pnav{transition:padding .2s}
-#float.min{padding:2px 12px;top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:0}
-#pnav.min{bottom:0;border-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
+#float.min{padding:2px 12px;top:calc(env(safe-area-inset-top,0px) + 12px)}
+#pnav.min{bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
 #ctabs{position:absolute;left:calc(100% - 2px);top:5%;display:flex;flex-direction:column;gap:5px;width:clamp(86px,11vw,120px);z-index:1}
 #ctabs{top:10%;left:calc(100% - 1px)}
 .tab{border:0;padding:9px 10px;border-radius:0 10px 10px 0;background:var(--chrome-d);color:#3a2d1c;font:600 13px/1.15 Fraunces,serif;cursor:pointer;opacity:.78;text-align:left;border-left:8px solid var(--tc,#b4552d);box-shadow:2px 2px 6px #0006;transition:transform .15s,opacity .15s}
@@ -110,6 +110,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 #home{position:fixed;z-index:10;top:calc(env(safe-area-inset-top,0px) + 8px);left:10px;border:1px solid #fff3;background:#2b2420e6;backdrop-filter:blur(6px);color:var(--chrome);font:600 13px Fraunces,Georgia,serif;border-radius:999px;padding:8px 14px;min-height:38px;cursor:pointer;box-shadow:0 6px 18px #0009}
 #home:active{background:#3a302a}
 #home:focus-visible{outline:3px solid #fff}
+#float,#pnav{left:calc(50% - var(--s,1) * 65px)}
 </style></head>
 <body>
 <div id="cover"><div class="book" id="bk" role="button" tabindex="0" aria-label="Open journal">
@@ -241,7 +242,7 @@ $("undo").onclick=()=>{pages.forEach(o=>{});const t=lastTouched||pages[1];t.data
 let lastTouched=null;pages.forEach(o=>o.el.addEventListener("pointerdown",()=>lastTouched=o,true));
 $("clr").onclick=()=>{if(confirm("Clear all ink on both visible pages? Typed text stays.")){pages.forEach(o=>{o.data.k=[];redraw(o)});save()}};
 addEventListener("keydown",e=>{if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;if(e.key==="ArrowLeft")$("prev").click();if(e.key==="ArrowRight")$("next").click()});
-function fit(){const k=Math.min(innerWidth/1310,innerHeight/820);$("spread").style.setProperty("--s",k);pages.forEach(sizeCanvas)}
+function fit(){const k=Math.min(innerWidth/1310,innerHeight/820);$("spread").style.setProperty("--s",k);document.documentElement.style.setProperty("--s",k);pages.forEach(sizeCanvas)}
 ["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 document.addEventListener("wheel",e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
