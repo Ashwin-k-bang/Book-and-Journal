@@ -126,6 +126,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 #sSt{min-height:18px;font-size:12px;color:var(--gold)}
 #sSt.bad{color:#ff8f7a}
 #sm .row{flex-wrap:wrap}
+#sm .links a{color:var(--gold);font-weight:600;text-decoration:underline;-webkit-user-select:text;user-select:text}
 </style></head>
 <body>
 <div id="cover"><div class="book" id="bk" role="button" tabindex="0" aria-label="Open journal">
@@ -167,6 +168,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 <div id="sm" role="dialog" aria-modal="true" aria-label="Cloud sync"><div class="card">
 <h3>☁ Cloud sync</h3>
 <p class="hint">Syncs on its own. Every page is saved as its own record, so two devices editing different pages never overwrite each other. Use a <b>private</b> repo (a public one would expose your journal). Token: fine-grained, only that repo, “Contents: Read and write”. To set up another device in one go, open the journal once with <b>#repo=username/name&amp;token=github_pat_…</b> added to its address.</p>
+<p class="hint links">Get these from GitHub: <a href="https://github.com/new" target="_blank" rel="noopener">1. Create a private repo ↗</a> · <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">2. Create the access token ↗</a></p>
 <label>Repository<input id="sRepo" placeholder="username/journal-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label>Access token<input id="sTok" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label>Branch<input id="sBr" placeholder="main" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
