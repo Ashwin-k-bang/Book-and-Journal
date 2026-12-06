@@ -114,19 +114,25 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 
 .pg{--u:min(1cqh,1.39cqw)}
 
-/* cloud sync */
+/* cloud sync dialog (same look as Daylog) */
 #sm{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}
 #sm.on{display:flex}
-#sm .card{width:min(440px,100%);max-height:100%;overflow:auto;background:#2b2420;border:1px solid #fff3;border-radius:16px;padding:16px;box-shadow:0 12px 40px #000;display:flex;flex-direction:column;gap:10px;font:500 13px/1.4 Inter,system-ui,sans-serif}
-#sm h3{margin:0;font:700 18px Fraunces,serif}
-#sm label{display:flex;flex-direction:column;gap:4px;font-weight:600}
-#sm input{font:16px Inter,system-ui,sans-serif;padding:9px 10px;border-radius:10px;border:1px solid #fff3;background:#1c1714;color:var(--chrome);-webkit-user-select:text;user-select:text;outline:0}
-#sm input:focus{border-color:var(--gold)}
-#sm .hint{margin:0;opacity:.75;font-size:12px}
-#sSt{min-height:18px;font-size:12px;color:var(--gold)}
-#sSt.bad{color:#ff8f7a}
-#sm .row{flex-wrap:wrap}
-#sm .links a{color:var(--gold);font-weight:600;text-decoration:underline;-webkit-user-select:text;user-select:text}
+#sm .card{width:min(440px,100%);max-height:100%;overflow:auto;background:#0F0E0B;color:#F7EDD0;border:1px solid #2C2512;border-radius:18px;padding:22px;box-shadow:0 12px 40px #000;display:flex;flex-direction:column;gap:6px;font:400 14px/1.45 "Avenir Next","Segoe UI",Inter,system-ui,sans-serif;-webkit-user-select:text;user-select:text}
+#sm h3{margin:0 0 4px;font:700 20px "Avenir Next","Segoe UI",Inter,system-ui,sans-serif}
+#sm .intro{margin:0 0 8px;color:#A8996F;font-size:14px}
+#sm code{font:13px ui-monospace,Menlo,monospace;color:#F7EDD0}
+#sm label{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:14px;color:#A8996F}
+#sm input{font:16px "Avenir Next","Segoe UI",Inter,system-ui,sans-serif;height:48px;padding:0 14px;border-radius:12px;border:1px solid #2C2512;background:#0F0E0B;color:#F7EDD0;-webkit-user-select:text;user-select:text;outline:0}
+#sm input:focus{border-color:#FFB800}
+#sm .steps{margin:14px 0 4px;padding-left:20px;color:#A8996F;font-size:13px;line-height:1.7}
+#sm .steps a{color:#F7EDD0;text-decoration:underline;text-decoration-color:#FFB800}
+#sm .steps b{color:#F7EDD0}
+#sSt{min-height:18px;margin-top:4px;font-size:12px;color:#FFB800}
+#sSt.bad{color:#E8590C}
+#sm .acts{display:flex;gap:10px;margin-top:14px}
+#sm .acts button{flex:1;min-height:56px;border-radius:14px;border:1px solid #2C2512;background:#0F0E0B;color:#F7EDD0;font:600 16px "Avenir Next","Segoe UI",Inter,system-ui,sans-serif;cursor:pointer;padding:8px 10px}
+#sm .acts button.pri{background:#FFB800;border-color:#FFB800;color:#050505}
+#sm .acts button:focus-visible,#sm .steps a:focus-visible{outline:3px solid #fff}
 </style></head>
 <body>
 <div id="cover"><div class="book" id="bk" role="button" tabindex="0" aria-label="Open journal">
@@ -165,15 +171,21 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 </aside>
 </div>
 
-<div id="sm" role="dialog" aria-modal="true" aria-label="Cloud sync"><div class="card">
-<h3>☁ Cloud sync</h3>
-<p class="hint">Syncs on its own. Every page is saved as its own record, so two devices editing different pages never overwrite each other. Use a <b>private</b> repo (a public one would expose your journal). Token: fine-grained, only that repo, “Contents: Read and write”. To set up another device in one go, open the journal once with <b>#repo=username/name&amp;token=github_pat_…</b> added to its address.</p>
-<p class="hint links">Get these from GitHub: <a href="https://github.com/new" target="_blank" rel="noopener">1. Create a private repo ↗</a> · <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">2. Create the access token ↗</a></p>
-<label>Repository<input id="sRepo" placeholder="username/journal-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-<label>Access token<input id="sTok" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
-<label>Branch<input id="sBr" placeholder="main" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<div id="sm" role="dialog" aria-modal="true" aria-labelledby="smT"><div class="card">
+<h3 id="smT">Sync across devices</h3>
+<p class="intro">Your data is saved in your GitHub repo (<code>data/journal.json</code>), so every device that opens this site shows the same journal. Each device needs the token once. Use a private repo.</p>
+<label for="sUser">GitHub username<input id="sUser" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label for="sRepo">Repository name<input id="sRepo" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label for="sBr">Branch (leave empty for the default)<input id="sBr" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label for="sTok">Access token<input id="sTok" type="password" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<ol class="steps">
+<li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a></li>
+<li>Repository access: <b>Only select repositories</b>, pick this repo</li>
+<li>Permissions &rarr; Repository &rarr; <b>Contents: Read and write</b></li>
+<li>Generate, copy, paste above</li>
+</ol>
 <div id="sSt" role="status"></div>
-<div class="row"><button class="btn" id="sGo">Save &amp; connect</button><button class="btn" id="sOff">Disconnect</button><button class="btn" id="sX">Close</button></div>
+<div class="acts"><button type="button" id="sOff">Remove token</button><button type="button" id="sX">Close</button><button type="button" class="pri" id="sGo">Save &amp; sync</button></div>
 </div></div>
 <script>
 const SECTIONS=[["People","#b4552d"],["Education","#2d6bb4"],["Difficult people","#8a2d4a"],["Relationships","#c2417a"],["Investment","#2f7a4a"],["Ethics","#6a4ab0"],["Goals","#b08a2d"],["Gratitude","#2d8a8a"]];
@@ -469,13 +481,13 @@ JS.onStatus((s,m)=>{
  $("sSt").textContent=s==="ok"?"Synced "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):s==="busy"?"Syncing…":s==="off"?"Not connected":m;
  $("sSt").classList.toggle("bad",s==="err");
  $("syncBtn").textContent={ok:"☁ Synced",busy:"☁ Syncing…",err:"☁ ⚠ Sync",off:"☁ Sync"}[s]||"☁ Sync"});
-$("syncBtn").onclick=()=>{$("sRepo").value=S.repo||"";$("sTok").value=S.token||"";$("sBr").value=S.branch||"";$("sm").classList.add("on")};
+$("syncBtn").onclick=()=>{const r=(S.repo||"").split("/");$("sUser").value=r[0]||"";$("sRepo").value=r[1]||"";$("sBr").value=S.branch||"";$("sTok").value=S.token||"";$("sm").classList.add("on")};
 $("sX").onclick=()=>$("sm").classList.remove("on");
 $("sGo").onclick=()=>{
- const repo=$("sRepo").value.trim().replace(/^https?:\/\/github\.com\//,"").replace(/\.git$/,"").replace(/\/$/,""),tok=$("sTok").value.trim();
- if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){$("sSt").textContent="Enter the repo as username/name and a token";$("sSt").classList.add("bad");return}
- S={repo,token:tok,branch:$("sBr").value.trim()};sSave();JS.reset();JS.run()};
-$("sOff").onclick=()=>{if(!confirm("Disconnect cloud sync on this device? Your journal here stays as it is."))return;S={};sSave();JS.reset()};
+ const u=$("sUser").value.trim(),r=$("sRepo").value.trim().replace(/\.git$/,""),tok=$("sTok").value.trim();
+ if(!/^[\w.-]+$/.test(u)||!/^[\w.-]+$/.test(r)||!tok){$("sSt").textContent="Enter your username, repository name and token";$("sSt").classList.add("bad");return}
+ S={repo:u+"/"+r,token:tok,branch:$("sBr").value.trim()};sSave();JS.reset();JS.run()};
+$("sOff").onclick=()=>{S.token="";sSave();$("sTok").value="";JS.reset()};
 $("sm").addEventListener("pointerdown",e=>{if(e.target===$("sm"))$("sm").classList.remove("on")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistNow()});
 addEventListener("pagehide",()=>{persistNow()});
