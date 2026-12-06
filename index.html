@@ -113,6 +113,19 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 #home:focus-visible{outline:3px solid #fff}
 
 .pg{--u:min(1cqh,1.39cqw)}
+
+/* cloud sync */
+#sm{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:#000a;padding:12px}
+#sm.on{display:flex}
+#sm .card{width:min(440px,100%);max-height:100%;overflow:auto;background:#2b2420;border:1px solid #fff3;border-radius:16px;padding:16px;box-shadow:0 12px 40px #000;display:flex;flex-direction:column;gap:10px;font:500 13px/1.4 Inter,system-ui,sans-serif}
+#sm h3{margin:0;font:700 18px Fraunces,serif}
+#sm label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+#sm input{font:16px Inter,system-ui,sans-serif;padding:9px 10px;border-radius:10px;border:1px solid #fff3;background:#1c1714;color:var(--chrome);-webkit-user-select:text;user-select:text;outline:0}
+#sm input:focus{border-color:var(--gold)}
+#sm .hint{margin:0;opacity:.75;font-size:12px}
+#sSt{min-height:18px;font-size:12px;color:var(--gold)}
+#sSt.bad{color:#ff8f7a}
+#sm .row{flex-wrap:wrap}
 </style></head>
 <body>
 <div id="cover"><div class="book" id="bk" role="button" tabindex="0" aria-label="Open journal">
@@ -138,7 +151,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
   <div class="row" id="modes"><button class="btn on" id="mType">⌨ Type</button><button class="btn" id="mWrite">✎ Write</button></div>
   <div class="row"><button class="btn" id="era">Eraser</button><button class="btn" id="undo">Undo</button></div>
   <div class="row"><button class="btn" id="addTopic">+ Topic</button><button class="btn" id="remTopic">− Topic</button></div>
-  <button class="btn" id="clr">Clear ink</button>
+  <div class="row"><button class="btn" id="clr">Clear ink</button><button class="btn" id="syncBtn">☁ Sync</button></div>
  </div>
 </div>
 
@@ -150,6 +163,16 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
  <button class="btn" id="rem">− Remove pages</button>
 </aside>
 </div>
+
+<div id="sm" role="dialog" aria-modal="true" aria-label="Cloud sync"><div class="card">
+<h3>☁ Cloud sync</h3>
+<p class="hint">Syncs your journal (text, pages, ink) through a file in a GitHub repo. Use a <b>private</b> repo – a public one (like a GitHub Pages repo) would expose your journal to everyone. Use a fine-grained token limited to that repo with “Contents: Read and write”.</p>
+<label>Repository<input id="sRepo" placeholder="username/journal-data" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label>Access token<input id="sTok" type="password" placeholder="github_pat_…" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<label>Branch<input id="sBr" placeholder="main" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+<div id="sSt" role="status"></div>
+<div class="row"><button class="btn" id="sGo">Save &amp; sync now</button><button class="btn" id="sOff">Disconnect</button><button class="btn" id="sX">Close</button></div>
+</div></div>
 <script>
 const SECTIONS=[["People","#b4552d"],["Education","#2d6bb4"],["Difficult people","#8a2d4a"],["Relationships","#c2417a"],["Investment","#2f7a4a"],["Ethics","#6a4ab0"],["Goals","#b08a2d"],["Gratitude","#2d8a8a"]];
 const KEY="journal.v1";
@@ -162,7 +185,7 @@ D.s.length=D.sec.length;if(!D.sec[D.cs])D.cs=0;
 let editTabs=false;
 const PALETTE=["#b4552d","#2d6bb4","#8a2d4a","#c2417a","#2f7a4a","#6a4ab0","#b08a2d","#2d8a8a","#c2691e","#3a7a9a","#7a8a2d","#8a4a2d"];
 D.s.forEach(a=>{while(a.length%2)a.push(blank())});D.cp=(D.cp||0)&~1;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}schedSync()}
 const $=id=>document.getElementById(id);
 let color="#1d2b4a",erase=false;
 function fmt(d){return new Date(d+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
@@ -282,4 +305,90 @@ function setMode(m){D.mode=m;save();const w=m==="write";document.body.classList.
 $("mType").onclick=()=>setMode("type");$("mWrite").onclick=()=>setMode("write");
 setMode(D.mode==="write"?"write":"type");
 render();fit();
+
+/* ---------- cloud sync (GitHub repo, data/journal.json) ---------- */
+const SK="journal.sync.v1";
+let S={};try{S=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
+const sSave=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
+const content=()=>JSON.stringify({sec:D.sec,s:D.s});
+let lastC=content(),syncing=false,pending=false,syncT=null,stText="",stBad=false;
+if(typeof D.u!=="number")D.u=0;
+const on=()=>!!(S.repo&&S.token);
+function status(t,bad){stText=t;stBad=!!bad;$("sSt").textContent=t;$("sSt").classList.toggle("bad",!!bad);
+ $("syncBtn").textContent=!on()?"☁ Sync":bad?"☁ ⚠ Sync":syncing?"☁ Syncing…":"☁ Synced"}
+function flush(){const c=content();if(c!==lastC){lastC=c;D.u=Date.now();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}}
+function schedSync(){if(!on())return;clearTimeout(syncT);syncT=setTimeout(sync,2500)}
+function b64(str){const b=new TextEncoder().encode(str);let o="";for(let i=0;i<b.length;i+=32768)o+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(o)}
+const PATH="data/journal.json";
+const gh=(p,o={})=>fetch("https://api.github.com/repos/"+S.repo+"/contents/"+p,{...o,cache:"no-store",headers:{Authorization:"Bearer "+S.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(o.headers||{})}});
+async function fail(r){let m="";try{m=(await r.json()).message||""}catch(e){}
+ throw new Error(r.status==401?"Token rejected (401)":r.status==403?"Token has no access (403)":r.status==404?"Repo or branch not found (404)":"GitHub error "+r.status+(m?": "+m:""))}
+async function remoteSha(){
+ const r=await gh("data?ref="+encodeURIComponent(S.branch||"main"));
+ if(r.status==404)return null;
+ if(!r.ok)await fail(r);
+ const a=await r.json();const f=Array.isArray(a)&&a.find(x=>x.name=="journal.json");return f?f.sha:null}
+async function remoteData(){
+ const r=await gh(PATH+"?ref="+encodeURIComponent(S.branch||"main"),{headers:{Accept:"application/vnd.github.raw+json"}});
+ if(!r.ok)await fail(r);return JSON.parse(await r.text())}
+async function push(sha){
+ if(!D.u)D.u=Date.now();
+ const body={message:"Journal sync "+new Date().toISOString(),branch:S.branch||"main",content:b64(JSON.stringify({u:D.u,sec:D.sec,s:D.s}))};
+ if(sha)body.sha=sha;
+ const r=await gh(PATH,{method:"PUT",body:JSON.stringify(body)});
+ if(r.status==409||r.status==422){const e=new Error("retry");e.retry=true;throw e}
+ if(!r.ok)await fail(r);
+ const j=await r.json();S.sha=j.content.sha;S.base=D.u;sSave();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+function take(d){
+ if(!d||!Array.isArray(d.sec)||!Array.isArray(d.s)||!d.sec.length)throw new Error("Cloud file looks invalid");
+ D.sec=d.sec;D.s=d.s;D.u=d.u||0;
+ while(D.s.length<D.sec.length)D.s.push([blank(),blank()]);D.s.length=D.sec.length;
+ D.s.forEach(a=>{if(!a.length)a.push(blank());while(a.length%2)a.push(blank())});
+ if(!D.sec[D.cs])D.cs=0;D.cp=Math.max(0,Math.min((D.cp||0)&~1,D.s[D.cs].length-2));
+ lastC=content();S.base=D.u;sSave();try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}render()}
+async function sync(manual){
+ if(!on())return;clearTimeout(syncT);
+ if(syncing){pending=true;return}
+ if(!navigator.onLine){status("Offline – will sync when back online",false);return}
+ syncing=true;status("Syncing…");
+ try{
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    flush();
+    const sha=await remoteSha();
+    if(!sha){await push(null)}
+    else if(S.base==null){
+     const d=await remoteData();
+     if(confirm("A journal already exists in the cloud.\n\nOK = load the cloud copy (replaces what is on this device)\nCancel = overwrite the cloud with this device's journal"))take(d);
+     else await push(sha);
+     S.sha=sha;sSave()}
+    else if(sha!==S.sha){
+     const d=await remoteData(),ru=d.u||0;
+     if(D.u>S.base&&ru>S.base){
+      if(confirm("Both this device and the cloud changed since the last sync.\n\nOK = keep the cloud version\nCancel = keep this device's version (cloud is overwritten)"))take(d);
+      else await push(sha)}
+     else if(ru>S.base)take(d);
+     else if(D.u>S.base)await push(sha);
+     S.sha=sha;sSave()}
+    else if(D.u>S.base)await push(sha);
+    break;
+   }catch(e){if(e.retry&&attempt==0){S.sha=null;continue}throw e}
+  }
+  status("Synced "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}));
+ }catch(e){status(e.message=="Failed to fetch"?"Network problem – will retry":e.message,true)}
+ finally{syncing=false;$("syncBtn").textContent=!on()?"☁ Sync":stBad?"☁ ⚠ Sync":"☁ Synced";if(pending){pending=false;sync()}}
+}
+function openSync(){$("sRepo").value=S.repo||"";$("sTok").value=S.token||"";$("sBr").value=S.branch||"";status(on()?(stText||"Connected"):"Not connected",stBad);$("sm").classList.add("on")}
+$("syncBtn").onclick=openSync;$("sX").onclick=()=>$("sm").classList.remove("on");
+$("sGo").onclick=()=>{
+ const repo=$("sRepo").value.trim().replace(/^https?:\/\/github\.com\//,"").replace(/\.git$/,"").replace(/\/$/,""),tok=$("sTok").value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){status("Enter the repo as username/name and a token",true);return}
+ if(repo!==S.repo){S.base=null;S.sha=null}
+ S.repo=repo;S.token=tok;S.branch=$("sBr").value.trim()||"main";sSave();sync(true)};
+$("sOff").onclick=()=>{if(!confirm("Disconnect cloud sync on this device? Your journal here stays as it is."))return;S={};sSave();status("Not connected")};
+$("sm").addEventListener("pointerdown",e=>{if(e.target===$("sm"))$("sm").classList.remove("on")});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sync();else{flush();if(on()&&D.u>(S.base??-1))sync()}});
+addEventListener("online",()=>sync());
+status(on()?"Connected":"Not connected");
+if(on())sync();
 </script></body></html>
