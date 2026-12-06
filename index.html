@@ -363,7 +363,7 @@ render();fit();
 /* ---------- cloud sync: same design as Daylog / Revise ----------
    Each topic and each page is its own record {id,k,...,u}. Deletes are markers {id,del:true,u}.
    Newest u wins per record, so devices merge instead of replacing each other. Stored in data/journal.json. */
-const DEFAULT_REPO="",DEFAULT_TOKEN=""; // leave empty: a token written here would be readable by anyone who opens the page
+const DEFAULT_REPO="ashwin-k-bang/Book-and-Journal",DEFAULT_TOKEN=""; // leave empty: a token written here would be readable by anyone who opens the page
 const SK="journal.sync.v1";
 let S={};try{S=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
 const sSave=()=>{try{localStorage.setItem(SK,JSON.stringify({repo:S.repo,token:S.token,branch:S.branch}))}catch(e){}};
@@ -481,7 +481,7 @@ JS.onStatus((s,m)=>{
  $("sSt").textContent=s==="ok"?"Synced "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):s==="busy"?"Syncing…":s==="off"?"Not connected":m;
  $("sSt").classList.toggle("bad",s==="err");
  $("syncBtn").textContent={ok:"☁ Synced",busy:"☁ Syncing…",err:"☁ ⚠ Sync",off:"☁ Sync"}[s]||"☁ Sync"});
-$("syncBtn").onclick=()=>{const r=(S.repo||"").split("/");$("sUser").value=r[0]||"";$("sRepo").value=r[1]||"";$("sBr").value=S.branch||"";$("sTok").value=S.token||"";$("sm").classList.add("on")};
+$("syncBtn").onclick=()=>{const r=(S.repo||DEFAULT_REPO).split("/");$("sUser").value=r[0]||"";$("sRepo").value=r[1]||"";$("sBr").value=S.branch||"";$("sTok").value=S.token||"";$("sm").classList.add("on")};
 $("sX").onclick=()=>$("sm").classList.remove("on");
 $("sGo").onclick=()=>{
  const u=$("sUser").value.trim(),r=$("sRepo").value.trim().replace(/\.git$/,""),tok=$("sTok").value.trim();
