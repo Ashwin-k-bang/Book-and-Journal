@@ -546,6 +546,10 @@ const cfg=()=>{const r=(S.repo||"").split("/"),m=location.hostname.match(/^([^.]
  const url=(c,p)=>`https://api.github.com/repos/${c.owner}/${c.repo}/contents/${p}`;
  const q=c=>c.branch?"?ref="+encodeURIComponent(c.branch):"";
  const hdr=(c,x)=>({Accept:"application/vnd.github+json",...(c.token?{Authorization:"Bearer "+c.token}:{}),...x});
+ const net=async(u,o)=>{const a=new AbortController(),t=setTimeout(()=>a.abort(),90000);
+  try{const r=await fetch(u,{...o,signal:a.signal}),b=r.status===304?null:await r.text();
+   return{ok:r.ok,status:r.status,headers:r.headers,text:async()=>b,json:async()=>JSON.parse(b)}}
+  catch(e){throw a.signal.aborted?new Error("GitHub did not answer. Will retry."):e}finally{clearTimeout(t)}};
  const fail=r=>{
   const wait=+r.headers.get("retry-after")||0,out=r.headers.get("x-ratelimit-remaining")==="0",limit=r.status===429||(r.status===403&&(wait||out));
   if(limit)pause=wait?Date.now()+wait*1000:out?(+r.headers.get("x-ratelimit-reset")||0)*1000:Date.now()+6e4;
@@ -565,8 +569,8 @@ const cfg=()=>{const r=(S.repo||"").split("/"),m=location.hostname.match(/^([^.]
   if(Array.isArray(j.items))return j.items;
   if(Array.isArray(j.sec)&&Array.isArray(j.s))return legacy(j.sec,j.s,()=>j.u||0); // file written by the old version of this app
   return[]}
- async function raw(c,path){const r=await fetch(url(c,path)+q(c),{headers:hdr(c,{Accept:"application/vnd.github.raw+json"}),cache:"no-store"});if(!r.ok)throw fail(r);return r.text()}
- async function dir(c,path,tag){const r=await fetch(url(c,path)+q(c),{headers:hdr(c,tag?{"If-None-Match":tag}:{}),cache:"no-store"});
+ async function raw(c,path){const r=await net(url(c,path)+q(c),{headers:hdr(c,{Accept:"application/vnd.github.raw+json"}),cache:"no-store"});if(!r.ok)throw fail(r);return r.text()}
+ async function dir(c,path,tag){const r=await net(url(c,path)+q(c),{headers:hdr(c,tag?{"If-None-Match":tag}:{}),cache:"no-store"});
   if(r.status===304)return null;if(r.status===404)return{list:[],tag:r.headers.get("ETag")};if(!r.ok)throw fail(r);return{list:await r.json(),tag:r.headers.get("ETag")}}
  const NS=8,LIGHT="journal.json",shard=i=>"ink-"+i+".json",NAMES=[LIGHT,...Array.from({length:NS},(_,i)=>shard(i))];
  const hs=id=>{let h=0;for(let i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return h%NS};
@@ -596,7 +600,7 @@ const cfg=()=>{const r=(S.repo||"").split("/"),m=location.hostname.match(/^([^.]
  async function pushF(c,n,out){
   const body={message:"Journal sync "+new Date().toISOString().slice(0,16).replace("T"," ")+" "+n,content:b64e(out)};
   if(shas[n])body.sha=shas[n];if(c.branch)body.branch=c.branch;
-  const r=await fetch(url(c,"data/"+n),{method:"PUT",headers:hdr(c,{"Content-Type":"application/json"}),body:JSON.stringify(body)});
+  const r=await net(url(c,"data/"+n),{method:"PUT",headers:hdr(c,{"Content-Type":"application/json"}),body:JSON.stringify(body)});
   if(r.status===409||r.status===422)return false;
   if(!r.ok)throw fail(r);
   shas[n]=(await r.json()).content.sha;rtext[n]=out;rit[n]=parse(out);etag=null;return true}
@@ -656,7 +660,7 @@ async function reloadD(){
 
 /* sync dialog */
 JS.onStatus((s,m)=>{
- $("sSt").textContent=s==="ok"?"Connected. Your data is saved to GitHub.":m;
+ $("sSt").textContent=s==="ok"?"Connected. Your data is saved to GitHub.":s==="busy"?"Syncing with GitHub…":m;
  $("sSt").classList.toggle("bad",s==="err");
  $("syncBtn").textContent={ok:"● Synced",busy:"● Syncing...",ro:"Set up sync",off:"Set up sync",err:"⚠ Sync issue"}[s]||"Sync";$("syncBtn").title=m});
 const openSync=()=>{const c=JS.cfg();$("sUser").value=c.owner;$("sRepo").value=c.repo;$("sBr").value=c.branch;$("sTok").value=c.token;$("sSt").textContent=JS.state().msg;$("sm").classList.add("on")};
@@ -666,7 +670,7 @@ $("sX").onclick=()=>$("sm").classList.remove("on");
 $("sGo").onclick=()=>{
  const u=$("sUser").value.trim(),r=$("sRepo").value.trim().replace(/\.git$/,""),tok=$("sTok").value.trim();
  if(!/^[\w.-]+$/.test(u)||!/^[\w.-]+$/.test(r)||!tok){$("sSt").textContent="Enter your username, repository name and token";$("sSt").classList.add("bad");return}
- S={repo:u+"/"+r,token:tok,branch:$("sBr").value.trim()};sSave();JS.reset();JS.run()};
+ S={repo:u+"/"+r,token:tok,branch:$("sBr").value.trim()};sSave();JS.reset();$("sSt").classList.remove("bad");$("sSt").textContent="Connecting…";JS.run()};
 $("sOff").onclick=()=>{S.token="";sSave();$("sTok").value="";JS.reset();JS.run()};
 $("sm").addEventListener("pointerdown",e=>{if(e.target===$("sm"))$("sm").classList.remove("on")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistNow()});
