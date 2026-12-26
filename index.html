@@ -136,6 +136,9 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 
 /* view mode + page turning */
 body.viewing .txt,body.viewing .ptitle{pointer-events:none;-webkit-user-select:none;user-select:none}
+#spread,#spread .pg,#spread .txt,#spread .ptitle{touch-action:none;-webkit-touch-callout:none}
+#spread #stabs{touch-action:pan-y}
+#pin.on{background:var(--gold);outline:2px solid #fff6}
 body.viewing #spread{cursor:grab}
 body.viewing #spread:active{cursor:grabbing}
 #modes{flex-wrap:wrap}#modes .btn{min-width:72px}
@@ -176,7 +179,7 @@ body.viewing #spread:active{cursor:grabbing}
   <div class="row" id="modes"><button class="btn on" id="mType">⌨ Type</button><button class="btn" id="mWrite">✎ Write</button><button class="btn" id="mView">📖 View</button></div>
   <div class="row"><button class="btn" id="era">Eraser</button><button class="btn" id="undo">Undo</button></div>
   <div class="row"><button class="btn" id="addTopic">+ Topic</button><button class="btn" id="remTopic">− Topic</button></div>
-  <div class="row"><button class="btn" id="clr">Clear ink</button><button class="btn" id="syncBtn">☁ Sync</button></div>
+  <div class="row"><button class="btn" id="pin" aria-pressed="false">📌 Keep open</button><button class="btn" id="clr">Clear ink</button><button class="btn" id="syncBtn">☁ Sync</button></div>
  </div>
 </div>
 
@@ -191,7 +194,7 @@ body.viewing #spread:active{cursor:grabbing}
 
 <div id="sm" role="dialog" aria-modal="true" aria-labelledby="smT"><div class="card">
 <h3 id="smT">Sync across devices</h3>
-<p class="intro">Your data is saved in your GitHub repo (<code>data/journal.json</code>), so every device that opens this site shows the same journal. Each device needs the token once. Use a private repo.</p>
+<p class="intro">Your data is saved in your GitHub repo (<code>data/journal/</code>, one small file per page), so every device that opens this site shows the same journal. Each device needs the token once. Use a private repo.</p>
 <label for="sUser">GitHub username<input id="sUser" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label for="sRepo">Repository name<input id="sRepo" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label for="sBr">Branch (leave empty for the default)<input id="sBr" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
@@ -269,15 +272,15 @@ function mk(side){
  el.addEventListener("pointerdown",e=>{
   if(e.pointerType!=="pen"||D.mode!=="write")return;
   e.preventDefault();el.setPointerCapture(e.pointerId);
-  o.cur={c:color,e:erase,p:[pt(o,e)]};o.data.k.push(o.cur);stroke(o,o.cur);
+  o.pid=e.pointerId;o.cur={c:color,e:erase,p:[pt(o,e)]};o.data.k.push(o.cur);stroke(o,o.cur);
  });
  el.addEventListener("pointermove",e=>{
-  if(!o.cur)return;e.preventDefault();
+  if(!o.cur||e.pointerId!==o.pid)return;e.preventDefault();
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   for(const ev of (evs.length?evs:[e]))o.cur.p.push(pt(o,ev));
   redraw(o);
  });
- const end=()=>{if(o.cur){o.cur=null;o.data._d=1;save();if(rl){rl=false;reloadD()}}};
+ const end=e=>{if(o.cur&&e.pointerId===o.pid){o.cur=null;o.data._d=1;save();if(rl){rl=false;reloadD()}}};
  el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end);
  el.addEventListener("contextmenu",e=>{if(e.pointerType==="pen")e.preventDefault()});
  o.txt.addEventListener("input",()=>{
@@ -357,8 +360,9 @@ const openBook=()=>$("cover").classList.add("open");
 $("home").onclick=()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();$("cover").classList.remove("open")};
 $("bk").onclick=openBook;$("bk").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")openBook()};
 (function(){
- const T=$("float"),N=$("pnav"),IDLE=3500;let tt=null,nt=null;
- function set(el,min){el.classList.toggle("min",min);if(el===T)$("grip").setAttribute("aria-expanded",!min);if(el===T)$("grip").textContent=min?"⠿ Tools ▾":"⠿ Tools ▴"}
+ const T=$("float"),N=$("pnav"),P=$("pin"),IDLE=3500,KEY="journal.pin";let tt=null,nt=null,pinned=false;
+ try{pinned=localStorage.getItem(KEY)==="1"}catch(e){}
+ function set(el,min){if(pinned)min=false;el.classList.toggle("min",min);if(el===T){$("grip").setAttribute("aria-expanded",!min);$("grip").textContent=pinned?"📌 Tools":min?"⠿ Tools ▾":"⠿ Tools ▴"}}
  function arm(el){clearTimeout(el===T?tt:nt);const h=setTimeout(()=>set(el,true),IDLE);if(el===T)tt=h;else nt=h}
  function wire(el,toggler){
   toggler.addEventListener("click",()=>{const m=el.classList.contains("min");set(el,!m);if(m)arm(el)});
@@ -367,9 +371,18 @@ $("bk").onclick=openBook;$("bk").onkeydown=e=>{if(e.key==="Enter"||e.key===" ")o
  }
  wire(T,$("grip"));wire(N,$("lbl"));
  const hideAll=()=>{set(T,true);set(N,true)};
+ /* while pinned, the pages move inward so the bars never cover them */
+ const room=()=>{const sp=$("spread"),safe="env(safe-area-inset-top,0px)";
+  const top=pinned?T.offsetTop+T.offsetHeight+6:0,bot=pinned?innerHeight-N.getBoundingClientRect().top+6:0;
+  sp.style.top=pinned?top+"px":"";sp.style.height=pinned?"calc(100% - "+(top+Math.max(0,bot))+"px)":""};
+ function pin(v){pinned=v;try{localStorage.setItem(KEY,v?"1":"0")}catch(e){}
+  P.classList.toggle("on",v);P.setAttribute("aria-pressed",v);set(T,false);set(N,false);if(!v){arm(T);arm(N)}room()}
+ P.onclick=()=>pin(!pinned);
+ if(window.ResizeObserver){const ro=new ResizeObserver(room);ro.observe(T);ro.observe(N)}
+ addEventListener("resize",()=>setTimeout(room,50));
  $("spread").addEventListener("pointerdown",hideAll,true);
  document.addEventListener("focusin",e=>{if(e.target.matches&&e.target.matches("textarea,.ptitle"))hideAll()});
- set(T,true);set(N,true);
+ if(pinned)pin(true);else hideAll();
 })();
 /* ---------- View mode: swipe to turn pages with a bending 3D leaf ---------- */
 let FL=null,anim=0,G=null;
@@ -440,17 +453,34 @@ function runAnim(to,ms,ease){
   if(k<1)requestAnimationFrame(step);else endFlip(to>=1)})(t0)}
 function autoFlip(dir){if(startFlip(dir))requestAnimationFrame(()=>runAnim(1,820,easeIO))}
 (function(){
- const sp=$("spread");
+ const sp=$("spread"),touches=new Set();let penDown=false,penAt=-1e9;
+ const penBusy=()=>penDown||performance.now()-penAt<700;
+ /* a Pencil appeared: whatever a finger or palm started is dropped */
+ const cancelTurn=()=>{if(G){if(G.drag)killFlip();G=null}};
+ addEventListener("pointerdown",e=>{if(e.pointerType==="pen"){penDown=true;penAt=performance.now();cancelTurn()}else if(e.pointerType==="touch")touches.add(e.pointerId)},true);
+ addEventListener("pointermove",e=>{if(e.pointerType==="pen"){penAt=performance.now();cancelTurn()}},true);
+ const lift=e=>{if(e.pointerType==="pen"){penDown=false;penAt=performance.now()}else touches.delete(e.pointerId)};
+ addEventListener("pointerup",lift);addEventListener("pointercancel",lift);
+ addEventListener("blur",()=>{penDown=false;touches.clear()});
+ /* stop iPad Scribble, text selection and system gestures from reacting to the Pencil while writing */
+ ["touchstart","touchmove"].forEach(t=>sp.addEventListener(t,e=>{if(D.mode==="write"&&[...e.changedTouches].some(x=>x.touchType==="stylus"))e.preventDefault()},{passive:false}));
  sp.addEventListener("pointerdown",e=>{
-  if(D.mode!=="view"||anim||G||e.button>0||e.target.closest("#stabs"))return;
-  const t=performance.now();G={id:e.pointerId,x0:e.clientX,y0:e.clientY,sx:e.clientX,t0:t,hist:[[t,e.clientX]],drag:false,dead:false};
-  try{sp.setPointerCapture(e.pointerId)}catch(_){}});
+  if(e.pointerType==="pen")return;
+  if(e.pointerType==="mouse"&&(D.mode!=="view"||e.button>0))return;
+  if(touches.size>1){cancelTurn();return}
+  if(anim||G||penBusy()||e.target.closest("#stabs"))return;
+  if(e.target===document.activeElement&&e.target.matches("textarea,input")&&e.target.selectionStart!==e.target.selectionEnd)return; // adjusting a text selection
+  const t=performance.now();G={id:e.pointerId,x0:e.clientX,y0:e.clientY,sx:e.clientX,t0:t,hist:[[t,e.clientX]],drag:false,dead:false}});
  sp.addEventListener("pointermove",e=>{
   if(!G||e.pointerId!==G.id||G.dead)return;
   const dx=e.clientX-G.x0,dy=e.clientY-G.y0,t=performance.now();
   if(!G.drag){
-   if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*.7){const dir=dx<0?1:-1;
-    if(startFlip(dir)){G.drag=true;G.dir=dir;G.sx=e.clientX}else{G.dead=true}}
+   if(e.target===document.activeElement&&t-G.t0>400){G.dead=true;return} // long press: moving the text cursor
+   const min=D.mode==="view"?10:36; // a resting hand drifts a little; a swipe travels
+   if(Math.abs(dy)>min&&Math.abs(dy)>Math.abs(dx)){G.dead=true;return}
+   if(Math.abs(dx)>min&&Math.abs(dx)>Math.abs(dy)*1.4){const dir=dx<0?1:-1;
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    if(startFlip(dir)){G.drag=true;G.dir=dir;G.sx=e.clientX;try{sp.setPointerCapture(e.pointerId)}catch(_){}}else{G.dead=true}}
    return}
   G.hist.push([t,e.clientX]);while(G.hist.length>2&&t-G.hist[0][0]>120)G.hist.shift();
   if(FL)setP(clamp01((G.sx-e.clientX)*G.dir/(FL.w*1.3)))});
@@ -460,7 +490,7 @@ function autoFlip(dir){if(startFlip(dir))requestAnimationFrame(()=>runAnim(1,820
    const h=g.hist,a=h[0],b=h[h.length-1],dt=Math.max(1,b[0]-a[0]),vm=(a[1]-b[1])*g.dir/dt,p=FL.p;
    const commit=!cancel&&(vm>.35?p>.02:(vm<-.35?false:p>.5));
    runAnim(commit?1:0,Math.round(180+420*(commit?1-p:p)),easeO);return}
-  if(cancel||g.dead||anim)return;
+  if(cancel||g.dead||anim||D.mode!=="view")return;
   const dx=e.clientX-g.x0,dy=e.clientY-g.y0;
   if(Math.abs(dx)<10&&Math.abs(dy)<10&&performance.now()-g.t0<400){
    const r=sp.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;
@@ -478,7 +508,8 @@ render();fit();
 
 /* ---------- cloud sync: same design as Daylog / Revise ----------
    Each topic and each page is its own record {id,k,...,u}. Deletes are markers {id,del:true,u}.
-   Newest u wins per record, so devices merge instead of replacing each other. Stored in data/journal.json. */
+   Newest u wins per record, so devices merge instead of replacing each other. Each record is its own file, data/journal/<id>.json, so only what changed is transferred.
+   data/journal.json (the old single file) is still read, never written. */
 const DEFAULT_REPO="ashwin-k-bang/Book-and-Journal",DEFAULT_TOKEN=""; // leave empty: a token written here would be readable by anyone who opens the page
 const SK="journal.sync.v1";
 let S={};try{S=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
@@ -488,10 +519,11 @@ const sSave=()=>{try{localStorage.setItem(SK,JSON.stringify({repo:S.repo,token:S
  sSave();history.replaceState(null,"",location.pathname+location.search)})();
 
 const JS=(()=>{
- let db,rev=0,etag=null,sha=null,remote=[],busy=false,again=false,kt=null,pt=null,st="off",msg="",last=0,pause=0;
+ let db,etag=null,list=null,pend=true,busy=false,again=false,kt=null,pt=null,lt=null,st="off",msg="",pause=0;
+ const cache=new Map(),pushed=new Map(),GAP=8000; // GAP: shortest time between two uploads of one page
  const dataL=[],statL=[],BCj=window.BroadcastChannel?new BroadcastChannel("journal-sync"):null;
  const tabsJ=()=>{try{BCj&&BCj.postMessage(1)}catch(e){}};
- const cfg=()=>{const r=(S.repo||DEFAULT_REPO||"").split("/");return{owner:r[0]||"",repo:r[1]||"",branch:S.branch||"",path:"data/journal.json",token:(S.token||DEFAULT_TOKEN||"").trim()}};
+ const cfg=()=>{const r=(S.repo||DEFAULT_REPO||"").split("/");return{owner:r[0]||"",repo:r[1]||"",branch:S.branch||"",token:(S.token||DEFAULT_TOKEN||"").trim()}};
  const set=(s,m)=>{st=s;msg=m||"";statL.forEach(f=>f(st,msg))};
  /* local storage (IndexedDB, works offline, no 5 MB limit for ink) */
  const open=()=>new Promise((res,rej)=>{const r=indexedDB.open("journal-db",1);
@@ -500,82 +532,113 @@ const JS=(()=>{
  const tx=(mode,f)=>new Promise((res,rej)=>{const t=db.transaction("items",mode);const o=f(t.objectStore("items"));t.oncomplete=()=>res(o&&o.result);t.onerror=()=>rej(t.error)});
  const allRaw=()=>tx("readonly",s=>s.getAll());
  const putRaw=l=>tx("readwrite",s=>{l.forEach(e=>s.put(e))});
+ /* newer wins; on a tie the remote copy wins, so every device converges. One transaction, so a save made meanwhile is never lost */
  const putNewer=l=>new Promise((res,rej)=>{let n=0;const t=db.transaction("items","readwrite"),s=t.objectStore("items");
-  l.forEach(e=>{const g=s.get(e.id);g.onsuccess=()=>{const o=g.result;if(!o||(e.u||0)>(o.u||0)){s.put(e);n++}}});
+  l.forEach(e=>{const g=s.get(e.id);g.onsuccess=()=>{const o=g.result;if(!o||(e.u||0)>(o.u||0)||((e.u||0)===(o.u||0)&&JSON.stringify(nEnt(o))!==JSON.stringify(e))){s.put(e);n++}}});
   t.oncomplete=()=>res(n>0);t.onerror=()=>rej(t.error)});
- const write=l=>{const r=putRaw(l);kick();tabsJ();return r};
+ const write=l=>{const r=putRaw(l);r.then(()=>{kick();tabsJ()});return r};
  /* GitHub */
  const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,"")),c=>c.charCodeAt(0)));
  const b64e=s=>{const u=new TextEncoder().encode(s);let o="";for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(o)};
- const url=c=>`https://api.github.com/repos/${c.owner}/${c.repo}/contents/${c.path.split("/").map(encodeURIComponent).join("/")}`;
+ const url=(c,p)=>`https://api.github.com/repos/${c.owner}/${c.repo}/contents/${p}`;
+ const q=c=>c.branch?"?ref="+encodeURIComponent(c.branch):"";
  const hdr=(c,x)=>({Accept:"application/vnd.github+json",Authorization:"Bearer "+c.token,...x});
  const fail=r=>{
-  const e=new Error(r.status===401?"GitHub rejected the token. Make a new one.":
-   r.status===403?(r.headers.get("x-ratelimit-remaining")==="0"?(pause=(+r.headers.get("x-ratelimit-reset")||0)*1000||Date.now()+36e5,"GitHub rate limit reached. Retrying later."):"Token lacks permission. It needs Contents: Read and write on this repo."):
+  const wait=+r.headers.get("retry-after")||0,out=r.headers.get("x-ratelimit-remaining")==="0",limit=r.status===429||(r.status===403&&(wait||out));
+  if(limit)pause=wait?Date.now()+wait*1000:out?(+r.headers.get("x-ratelimit-reset")||0)*1000:Date.now()+6e4;
+  const e=new Error(limit?"GitHub rate limit reached. Retrying shortly.":
+   r.status===401?"GitHub rejected the token. Make a new one.":
+   r.status===403?"Token lacks permission. It needs Contents: Read and write on this repo.":
    r.status===404?"Repo or branch not found (check the repo name, and that the token covers this repo).":
-   r.status===409||r.status===422?"conflict":"GitHub error "+r.status);
-  e.status=r.status;return e};
+   "GitHub error "+r.status);
+  e.conflict=r.status===409||r.status===422;return e};
  const nEnt=e=>e.del?{id:e.id,del:true,u:e.u||0}
   :e.k==="t"?{id:e.id,k:"t",name:e.name||"",col:e.col||"#64748B",c:e.c||0,u:e.u||0}
   :{id:e.id,k:"p",t:e.t,n:e.n||0,ti:e.ti||"",x:e.x||"",d:e.d||"",ink:e.ink||[],u:e.u||0};
- const ser=l=>'{\n"v":2,\n"items":[\n'+[...l].map(nEnt).sort((a,b)=>a.id<b.id?-1:1).map(e=>JSON.stringify(e)).join(",\n")+"\n]\n}\n";
+ const ser=e=>JSON.stringify(nEnt(e));
+ /* the same id GitHub gives a file, so identical records are recognised without downloading them */
+ const blobSha=async t=>{const b=new TextEncoder().encode(t),h=new TextEncoder().encode("blob "+b.length+"\0"),u=new Uint8Array(h.length+b.length);u.set(h);u.set(b,h.length);
+  return[...new Uint8Array(await crypto.subtle.digest("SHA-1",u))].map(x=>x.toString(16).padStart(2,"0")).join("")};
  function parse(t){
   if(!t.trim())return[];
   let j;try{j=JSON.parse(t)}catch(e){throw new Error("data/journal.json is not valid JSON. Sync stopped so nothing gets overwritten.")}
   if(Array.isArray(j.items))return j.items;
   if(Array.isArray(j.sec)&&Array.isArray(j.s))return legacy(j.sec,j.s,()=>j.u||0); // file written by the old version of this app
   return[]}
- /* newest timestamp wins; on a tie the remote copy wins, so every device converges */
- function merge(a,b){const m=new Map();a.forEach(e=>m.set(e.id,e));b.forEach(e=>{const o=m.get(e.id);if(!o||(e.u||0)>(o.u||0))m.set(e.id,e)});return[...m.values()]}
- async function pull(c){
-  const q=c.branch?"?ref="+encodeURIComponent(c.branch):"";
-  const r=await fetch(url(c)+q,{headers:hdr(c,etag?{"If-None-Match":etag}:{}),cache:"no-store"});
-  if(r.status===304)return{same:true};
-  if(r.status===404){etag=null;sha=null;return{doc:[]}}
-  if(!r.ok)throw fail(r);
-  const j=await r.json();etag=r.headers.get("ETag");sha=j.sha;
-  let t=j.content?b64d(j.content):"";
-  if(!j.content){const r2=await fetch(url(c)+q,{headers:hdr(c,{Accept:"application/vnd.github.raw+json"}),cache:"no-store"});if(!r2.ok)throw fail(r2);t=await r2.text()}
-  return{doc:parse(t)}}
- async function push(c,list){
-  const body={message:"Journal sync "+new Date().toISOString().slice(0,16).replace("T"," "),content:b64e(ser(list))};
-  if(sha)body.sha=sha;if(c.branch)body.branch=c.branch;
-  const r=await fetch(url(c),{method:"PUT",headers:hdr(c,{"Content-Type":"application/json"}),body:JSON.stringify(body)});
-  if(r.status===409||r.status===422)return false;
-  if(!r.ok)throw fail(r);
-  sha=(await r.json()).content.sha;etag=null;return true}
+ async function raw(c,path){const r=await fetch(url(c,path)+q(c),{headers:hdr(c,{Accept:"application/vnd.github.raw+json"}),cache:"no-store"});if(!r.ok)throw fail(r);return r.text()}
+ async function dir(c,path){const r=await fetch(url(c,path)+q(c),{headers:hdr(c),cache:"no-store"});if(r.status===404)return[];if(!r.ok)throw fail(r);return r.json()}
+ async function upload(c,e,sha){
+  const body={message:"Journal sync "+e.id,content:b64e(ser(e))};if(sha)body.sha=sha;if(c.branch)body.branch=c.branch;
+  const r=await fetch(url(c,"data/journal/"+e.id+".json"),{method:"PUT",headers:hdr(c,{"Content-Type":"application/json"}),body:JSON.stringify(body)});
+  if(!r.ok)throw fail(r);return(await r.json()).content.sha}
+ /* one pass: pull what changed on GitHub, then push what changed here */
+ async function cycle(c,out){
+  const r=await fetch(url(c,"data")+q(c),{headers:hdr(c,etag?{"If-None-Match":etag}:{}),cache:"no-store"});
+  if(r.status===304){if(!pend)return}
+  else{
+   if(r.status===404){const root=await fetch(url(c,"")+q(c),{headers:hdr(c),cache:"no-store"});
+    if(!root.ok&&!(root.status===404&&/empty/i.test((await root.json().catch(()=>({}))).message||"")))throw fail(root)}
+   else if(!r.ok)throw fail(r);
+   const top=r.status===404?[]:await r.json();
+   const old=top.find(x=>x.name==="journal.json"),seenKey="journal.old."+c.owner+"/"+c.repo+"@"+c.branch;
+   if(old&&localStorage.getItem(seenKey)!==old.sha){
+    const l=parse(await raw(c,"data/journal.json")).map(nEnt);
+    /* only strictly newer records: the old file must not override the new ones */
+    const have=new Map((await allRaw()).map(e=>[e.id,e.u||0]));
+    const newer=l.filter(e=>!have.has(e.id)||e.u>have.get(e.id));
+    if(newer.length&&await putNewer(newer))out.changed=true;
+    localStorage.setItem(seenKey,old.sha)}
+   const files=top.some(x=>x.name==="journal")?await dir(c,"data/journal"):[];
+   list=new Map(files.filter(x=>/^[\w-]+\.json$/.test(x.name)).map(x=>[x.name.slice(0,-5),x.sha]));
+  }
+  const tag=r.headers.get("ETag")||etag;pend=false;
+  const local=new Map((await allRaw()).map(e=>[e.id,e])),want=[];
+  for(const[id,sha]of list){const e=local.get(id);if(!e||await blobSha(ser(e))!==sha)want.push([id,sha])}
+  const got=[];
+  for(let i=0;i<want.length;i+=6){
+   if(want.length>6)set("busy","Downloading "+Math.min(i+6,want.length)+" of "+want.length+"…");
+   await Promise.all(want.slice(i,i+6).map(async([id,sha])=>{
+    let h=cache.get(id);
+    if(!h||h.sha!==sha){let j;try{j=JSON.parse(await raw(c,"data/journal/"+id+".json"))}catch(x){if(x instanceof SyntaxError)throw new Error("data/journal/"+id+".json is damaged. Sync stopped so nothing gets overwritten.");throw x}
+     h={sha,e:nEnt(j)};cache.set(id,h)}
+    got.push(h.e)}))}
+  if(got.length&&await putNewer(got))out.changed=true;
+  const todo=[];
+  for(const e of await allRaw()){const sha=list.get(e.id);if(!sha||await blobSha(ser(e))!==sha)todo.push(e)}
+  /* topics first, then pages, newest first, so what you just wrote arrives early */
+  todo.sort((a,b)=>(b.k==="t")-(a.k==="t")||(b.u||0)-(a.u||0));
+  let later=0,n=0;
+  for(const e of todo){
+   const gap=GAP-(Date.now()-(pushed.get(e.id)||0));
+   if(gap>0){later=later?Math.min(later,gap):gap;continue}
+   if(todo.length>3)set("busy","Uploading "+(++n)+" of "+todo.length+"…");
+   const sha=await upload(c,e,list.get(e.id));
+   list.set(e.id,sha);cache.set(e.id,{sha,e:nEnt(e)});pushed.set(e.id,Date.now())}
+  etag=tag;out.waiting=later>0;
+  if(later){clearTimeout(lt);lt=setTimeout(()=>{pend=true;run(true)},later+50)}
+ }
  async function run(force){
   const c=cfg();
   if(!c.owner||!c.repo||!c.token){set("off","Not connected.");return}
   if(!navigator.onLine){set("err","Offline. Changes are kept on this device and sync later.");return}
-  if(force!==true&&Date.now()<pause)return;
+  if(Date.now()<pause)return;
   if(busy){again=true;return}
-  last=Date.now();busy=true;set("busy");let changed=false;
+  busy=true;if(pend)set("busy");const out={changed:false,waiting:false};
   try{
-   for(let i=0;i<4;i++){
-    const r0=rev;
-    const f=await pull(c);
-    if(!f.same)remote=f.doc;
-    const local=await allRaw();
-    if(rev!==r0)continue;
-    const merged=merge(remote,local);
-    if(merged.length&&await putNewer(merged.map(nEnt)))changed=true;
-    if(rev!==r0)continue;
-    if(ser(merged)!==ser(remote)){
-     if(await push(c,merged)){remote=merged;break}
-     etag=null;continue}
-    break}
-   set("ok")
-  }catch(e){set("err",e.message==="Failed to fetch"?"Network problem. Will retry.":e.message||String(e))}
-  finally{busy=false;if(changed){dataL.forEach(f=>f());tabsJ()}if(again){again=false;run()}}}
- function kick(){rev++;clearTimeout(kt);kt=setTimeout(()=>run(true),900)}
+   for(let i=0;;i++){
+    try{await cycle(c,out);break}
+    catch(e){if(!e.conflict||i>=3)throw e;etag=null;pend=true}}
+   set(out.waiting?"busy":"ok")
+  }catch(e){etag=null;pend=true;pause=Math.max(pause,Date.now()+8000);set("err",e.message==="Failed to fetch"||e.message==="Load failed"?"Network problem. Will retry.":e.message||String(e))}
+  finally{busy=false;if(out.changed){dataL.forEach(f=>f());tabsJ()}if(again){again=false;pend=true;run()}}}
+ function kick(){pend=true;if(busy)again=true;clearTimeout(kt);kt=setTimeout(()=>run(true),900)}
  function start(ms){
   run(true);clearInterval(pt);pt=setInterval(()=>{if(document.visibilityState==="visible")run()},ms||5000);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")run()});
-  addEventListener("online",()=>run(true))}
- function reset(){etag=null;sha=null;remote=[];pause=0;last=0;if(!cfg().token)set("off","Not connected.")}
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){pause=0;run()}else{pushed.clear();pend=true;run(true)}});
+  addEventListener("online",()=>{pause=0;pend=true;run(true)})}
+ function reset(){etag=null;list=null;cache.clear();pushed.clear();pend=true;pause=0;if(!cfg().token)set("off","Not connected.")}
  if(BCj)BCj.onmessage=()=>dataL.forEach(f=>f());
- return{open,allRaw,putRaw,write,start,reset,run:()=>run(true),on:f=>dataL.push(f),onStatus:f=>{statL.push(f);f(st,msg)}}
+ return{open,allRaw,putRaw,write,start,reset,run:()=>{pause=0;pend=true;return run(true)},on:f=>dataL.push(f),onStatus:f=>{statL.push(f);f(st,msg)}}
 })();
 
 /* pull remote changes into the open book without disturbing what you are doing */
@@ -594,7 +657,7 @@ async function reloadD(){
 
 /* sync dialog */
 JS.onStatus((s,m)=>{
- $("sSt").textContent=s==="ok"?"Synced "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):s==="busy"?"Syncing…":s==="off"?"Not connected":m;
+ $("sSt").textContent=s==="ok"?"Synced "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):s==="busy"?(m||"Syncing…"):s==="off"?"Not connected":m;
  $("sSt").classList.toggle("bad",s==="err");
  $("syncBtn").textContent={ok:"☁ Synced",busy:"☁ Syncing…",err:"☁ ⚠ Sync",off:"☁ Sync"}[s]||"☁ Sync"});
 $("syncBtn").onclick=()=>{const r=(S.repo||DEFAULT_REPO).split("/");$("sUser").value=r[0]||"";$("sRepo").value=r[1]||"";$("sBr").value=S.branch||"";$("sTok").value=S.token||"";$("sm").classList.add("on")};
