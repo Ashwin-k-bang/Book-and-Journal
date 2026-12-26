@@ -120,6 +120,7 @@ body:not(.writing) .sw,body:not(.writing) #era,body:not(.writing) #undo{opacity:
 #sm .card{width:min(440px,100%);max-height:100%;overflow:auto;background:#0F0E0B;color:#F7EDD0;border:1px solid #2C2512;border-radius:18px;padding:22px;box-shadow:0 12px 40px #000;display:flex;flex-direction:column;gap:6px;font:400 14px/1.45 "Avenir Next","Segoe UI",Inter,system-ui,sans-serif;-webkit-user-select:text;user-select:text}
 #sm h3{margin:0 0 4px;font:700 20px "Avenir Next","Segoe UI",Inter,system-ui,sans-serif}
 #sm .intro{margin:0 0 8px;color:#A8996F;font-size:14px}
+#sm .intro a{color:#F7EDD0;text-decoration-color:#FFB800}
 #sm code{font:13px ui-monospace,Menlo,monospace;color:#F7EDD0}
 #sm label{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:14px;color:#A8996F}
 #sm input{font:16px "Avenir Next","Segoe UI",Inter,system-ui,sans-serif;height:48px;padding:0 14px;border-radius:12px;border:1px solid #2C2512;background:#0F0E0B;color:#F7EDD0;-webkit-user-select:text;user-select:text;outline:0}
@@ -194,7 +195,7 @@ body.viewing #spread:active{cursor:grabbing}
 
 <div id="sm" role="dialog" aria-modal="true" aria-labelledby="smT"><div class="card">
 <h3 id="smT">Sync across devices</h3>
-<p class="intro">Your data is saved in your GitHub repo (<code>data/journal/</code>, one small file per page), so every device that opens this site shows the same journal. Each device needs the token once. Use a private repo.</p>
+<p class="intro">Your journal is saved in the GitHub repo <a href="https://github.com/Ashwin-k-bang/Book-and-Journal" target="_blank" rel="noopener">Book-and-Journal</a> (<code>data/journal.json</code>), so every device shows the same journal. Each device needs the token once.</p>
 <label for="sUser">GitHub username<input id="sUser" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label for="sRepo">Repository name<input id="sRepo" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
 <label for="sBr">Branch (leave empty for the default)<input id="sBr" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
@@ -506,11 +507,11 @@ $("mType").onclick=()=>setMode("type");$("mWrite").onclick=()=>setMode("write");
 setMode(D.mode);
 render();fit();
 
-/* ---------- cloud sync: same design as Daylog / Revise ----------
-   Each topic and each page is its own record {id,k,...,u}. Deletes are markers {id,del:true,u}.
-   Newest u wins per record, so devices merge instead of replacing each other. Each record is its own file, data/journal/<id>.json, so only what changed is transferred.
-   data/journal.json (the old single file) is still read, never written. */
-const DEFAULT_REPO="ashwin-k-bang/Book-and-Journal",DEFAULT_TOKEN=""; // leave empty: a token written here would be readable by anyone who opens the page
+/* ---------- cloud sync: same as the Revise project ----------
+   data/journal.json holds the small text records; handwriting lives in data/ink-0.json ... data/ink-7.json.
+   Newest u wins per record. Only files whose sha changed are downloaded or uploaded.
+   The older data/journal/<id>.json files are read once and never written. */
+const DEFAULT_OWNER="Ashwin-k-bang",DEFAULT_NAME="Book-and-Journal";
 const SK="journal.sync.v1";
 let S={};try{S=JSON.parse(localStorage.getItem(SK))||{}}catch(e){}
 const sSave=()=>{try{localStorage.setItem(SK,JSON.stringify({repo:S.repo,token:S.token,branch:S.branch}))}catch(e){}};
@@ -519,12 +520,12 @@ const sSave=()=>{try{localStorage.setItem(SK,JSON.stringify({repo:S.repo,token:S
  sSave();history.replaceState(null,"",location.pathname+location.search)})();
 
 const JS=(()=>{
- let db,etag=null,list=null,pend=true,busy=false,again=false,kt=null,pt=null,lt=null,st="off",msg="",pause=0;
- const cache=new Map(),pushed=new Map(),GAP=8000; // GAP: shortest time between two uploads of one page
+ let db,rev=0,etag=null,remote=[],shas={},rtext={},rit={},pend=false,needFull=true,busy=false,again=false,kt=null,pt=null,st="off",msg="",pause=0,last=0;
  const dataL=[],statL=[],BCj=window.BroadcastChannel?new BroadcastChannel("journal-sync"):null;
  const tabsJ=()=>{try{BCj&&BCj.postMessage(1)}catch(e){}};
- const cfg=()=>{const r=(S.repo||DEFAULT_REPO||"").split("/");return{owner:r[0]||"",repo:r[1]||"",branch:S.branch||"",token:(S.token||DEFAULT_TOKEN||"").trim()}};
- const set=(s,m)=>{st=s;msg=m||"";statL.forEach(f=>f(st,msg))};
+const cfg=()=>{const r=(S.repo||"").split("/"),m=location.hostname.match(/^([^.]+)\.github\.io$/);
+  return{owner:r[0]||(m?m[1]:DEFAULT_OWNER),repo:r[1]||(m&&location.pathname.split("/")[1])||DEFAULT_NAME,branch:S.branch||"",token:(S.token||"").trim()}};
+ const set=(s,m)=>{if(s===st&&(m||"")===msg)return;st=s;msg=m||"";statL.forEach(f=>f(st,msg))};
  /* local storage (IndexedDB, works offline, no 5 MB limit for ink) */
  const open=()=>new Promise((res,rej)=>{const r=indexedDB.open("journal-db",1);
   r.onupgradeneeded=()=>r.result.createObjectStore("items",{keyPath:"id"});
@@ -532,17 +533,19 @@ const JS=(()=>{
  const tx=(mode,f)=>new Promise((res,rej)=>{const t=db.transaction("items",mode);const o=f(t.objectStore("items"));t.oncomplete=()=>res(o&&o.result);t.onerror=()=>rej(t.error)});
  const allRaw=()=>tx("readonly",s=>s.getAll());
  const putRaw=l=>tx("readwrite",s=>{l.forEach(e=>s.put(e))});
- /* newer wins; on a tie the remote copy wins, so every device converges. One transaction, so a save made meanwhile is never lost */
+ /* same timestamp: a copy that still has its handwriting beats one that lost it */
+ const hasInk=e=>!!(e.ink&&e.ink.length);
+ const richer=(e,o)=>(e.u||0)===(o.u||0)&&hasInk(e)&&!hasInk(o);
  const putNewer=l=>new Promise((res,rej)=>{let n=0;const t=db.transaction("items","readwrite"),s=t.objectStore("items");
-  l.forEach(e=>{const g=s.get(e.id);g.onsuccess=()=>{const o=g.result;if(!o||(e.u||0)>(o.u||0)||((e.u||0)===(o.u||0)&&JSON.stringify(nEnt(o))!==JSON.stringify(e))){s.put(e);n++}}});
+  l.forEach(e=>{const g=s.get(e.id);g.onsuccess=()=>{const o=g.result;if(!o||(e.u||0)>(o.u||0)||richer(e,o)||((e.u||0)===(o.u||0)&&!richer(o,e)&&ser(o)!==ser(e))){s.put(e);n++}}});
   t.oncomplete=()=>res(n>0);t.onerror=()=>rej(t.error)});
- const write=l=>{const r=putRaw(l);r.then(()=>{kick();tabsJ()});return r};
+ const write=l=>{const r=putRaw(l);kick();r.then(tabsJ);return r};
  /* GitHub */
  const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,"")),c=>c.charCodeAt(0)));
  const b64e=s=>{const u=new TextEncoder().encode(s);let o="";for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(o)};
  const url=(c,p)=>`https://api.github.com/repos/${c.owner}/${c.repo}/contents/${p}`;
  const q=c=>c.branch?"?ref="+encodeURIComponent(c.branch):"";
- const hdr=(c,x)=>({Accept:"application/vnd.github+json",Authorization:"Bearer "+c.token,...x});
+ const hdr=(c,x)=>({Accept:"application/vnd.github+json",...(c.token?{Authorization:"Bearer "+c.token}:{}),...x});
  const fail=r=>{
   const wait=+r.headers.get("retry-after")||0,out=r.headers.get("x-ratelimit-remaining")==="0",limit=r.status===429||(r.status===403&&(wait||out));
   if(limit)pause=wait?Date.now()+wait*1000:out?(+r.headers.get("x-ratelimit-reset")||0)*1000:Date.now()+6e4;
@@ -556,9 +559,6 @@ const JS=(()=>{
   :e.k==="t"?{id:e.id,k:"t",name:e.name||"",col:e.col||"#64748B",c:e.c||0,u:e.u||0}
   :{id:e.id,k:"p",t:e.t,n:e.n||0,ti:e.ti||"",x:e.x||"",d:e.d||"",ink:e.ink||[],u:e.u||0};
  const ser=e=>JSON.stringify(nEnt(e));
- /* the same id GitHub gives a file, so identical records are recognised without downloading them */
- const blobSha=async t=>{const b=new TextEncoder().encode(t),h=new TextEncoder().encode("blob "+b.length+"\0"),u=new Uint8Array(h.length+b.length);u.set(h);u.set(b,h.length);
-  return[...new Uint8Array(await crypto.subtle.digest("SHA-1",u))].map(x=>x.toString(16).padStart(2,"0")).join("")};
  function parse(t){
   if(!t.trim())return[];
   let j;try{j=JSON.parse(t)}catch(e){throw new Error("data/journal.json is not valid JSON. Sync stopped so nothing gets overwritten.")}
@@ -566,79 +566,78 @@ const JS=(()=>{
   if(Array.isArray(j.sec)&&Array.isArray(j.s))return legacy(j.sec,j.s,()=>j.u||0); // file written by the old version of this app
   return[]}
  async function raw(c,path){const r=await fetch(url(c,path)+q(c),{headers:hdr(c,{Accept:"application/vnd.github.raw+json"}),cache:"no-store"});if(!r.ok)throw fail(r);return r.text()}
- async function dir(c,path){const r=await fetch(url(c,path)+q(c),{headers:hdr(c),cache:"no-store"});if(r.status===404)return[];if(!r.ok)throw fail(r);return r.json()}
- async function upload(c,e,sha){
-  const body={message:"Journal sync "+e.id,content:b64e(ser(e))};if(sha)body.sha=sha;if(c.branch)body.branch=c.branch;
-  const r=await fetch(url(c,"data/journal/"+e.id+".json"),{method:"PUT",headers:hdr(c,{"Content-Type":"application/json"}),body:JSON.stringify(body)});
-  if(!r.ok)throw fail(r);return(await r.json()).content.sha}
- /* one pass: pull what changed on GitHub, then push what changed here */
- async function cycle(c,out){
-  const r=await fetch(url(c,"data")+q(c),{headers:hdr(c,etag?{"If-None-Match":etag}:{}),cache:"no-store"});
-  if(r.status===304){if(!pend)return}
-  else{
-   if(r.status===404){const root=await fetch(url(c,"")+q(c),{headers:hdr(c),cache:"no-store"});
-    if(!root.ok&&!(root.status===404&&/empty/i.test((await root.json().catch(()=>({}))).message||"")))throw fail(root)}
-   else if(!r.ok)throw fail(r);
-   const top=r.status===404?[]:await r.json();
-   const old=top.find(x=>x.name==="journal.json"),seenKey="journal.old."+c.owner+"/"+c.repo+"@"+c.branch;
-   if(old&&localStorage.getItem(seenKey)!==old.sha){
-    const l=parse(await raw(c,"data/journal.json")).map(nEnt);
-    /* only strictly newer records: the old file must not override the new ones */
-    const have=new Map((await allRaw()).map(e=>[e.id,e.u||0]));
-    const newer=l.filter(e=>!have.has(e.id)||e.u>have.get(e.id));
-    if(newer.length&&await putNewer(newer))out.changed=true;
-    localStorage.setItem(seenKey,old.sha)}
-   const files=top.some(x=>x.name==="journal")?await dir(c,"data/journal"):[];
-   list=new Map(files.filter(x=>/^[\w-]+\.json$/.test(x.name)).map(x=>[x.name.slice(0,-5),x.sha]));
-  }
-  const tag=r.headers.get("ETag")||etag;pend=false;
-  const local=new Map((await allRaw()).map(e=>[e.id,e])),want=[];
-  for(const[id,sha]of list){const e=local.get(id);if(!e||await blobSha(ser(e))!==sha)want.push([id,sha])}
-  const got=[];
-  for(let i=0;i<want.length;i+=6){
-   if(want.length>6)set("busy","Downloading "+Math.min(i+6,want.length)+" of "+want.length+"…");
-   await Promise.all(want.slice(i,i+6).map(async([id,sha])=>{
-    let h=cache.get(id);
-    if(!h||h.sha!==sha){let j;try{j=JSON.parse(await raw(c,"data/journal/"+id+".json"))}catch(x){if(x instanceof SyntaxError)throw new Error("data/journal/"+id+".json is damaged. Sync stopped so nothing gets overwritten.");throw x}
-     h={sha,e:nEnt(j)};cache.set(id,h)}
-    got.push(h.e)}))}
-  if(got.length&&await putNewer(got))out.changed=true;
-  const todo=[];
-  for(const e of await allRaw()){const sha=list.get(e.id);if(!sha||await blobSha(ser(e))!==sha)todo.push(e)}
-  /* topics first, then pages, newest first, so what you just wrote arrives early */
-  todo.sort((a,b)=>(b.k==="t")-(a.k==="t")||(b.u||0)-(a.u||0));
-  let later=0,n=0;
-  for(const e of todo){
-   const gap=GAP-(Date.now()-(pushed.get(e.id)||0));
-   if(gap>0){later=later?Math.min(later,gap):gap;continue}
-   if(todo.length>3)set("busy","Uploading "+(++n)+" of "+todo.length+"…");
-   const sha=await upload(c,e,list.get(e.id));
-   list.set(e.id,sha);cache.set(e.id,{sha,e:nEnt(e)});pushed.set(e.id,Date.now())}
-  etag=tag;out.waiting=later>0;
-  if(later){clearTimeout(lt);lt=setTimeout(()=>{pend=true;run(true)},later+50)}
- }
+ async function dir(c,path,tag){const r=await fetch(url(c,path)+q(c),{headers:hdr(c,tag?{"If-None-Match":tag}:{}),cache:"no-store"});
+  if(r.status===304)return null;if(r.status===404)return{list:[],tag:r.headers.get("ETag")};if(!r.ok)throw fail(r);return{list:await r.json(),tag:r.headers.get("ETag")}}
+ const NS=8,LIGHT="journal.json",shard=i=>"ink-"+i+".json",NAMES=[LIGHT,...Array.from({length:NS},(_,i)=>shard(i))];
+ const hs=id=>{let h=0;for(let i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;return h%NS};
+ const wrap=a=>'{\n"v":1,\n"items":[\n'+a.sort((x,y)=>x.id<y.id?-1:1).map(e=>JSON.stringify(e)).join(",\n")+'\n]\n}\n';
+ function split(l){const L=[],H=Array.from({length:NS},()=>[]);
+  for(const e of l){const n=nEnt(e);if(hasInk(n))H[hs(n.id)].push({id:n.id,u:n.u,ink:n.ink});delete n.ink;L.push(n)}
+  return{l:wrap(L),s:H.map(wrap)}}
+ function assemble(f){const H=new Map();for(let i=0;i<NS;i++)(f[shard(i)]||[]).forEach(h=>H.set(h.id,h));
+  return(f[LIGHT]||[]).map(e=>{const h=!e.del&&H.get(e.id);return nEnt(h?{...e,ink:h.ink}:e)})}
+ function merge(a,b){const m=new Map();a.forEach(e=>m.set(e.id,e));b.forEach(e=>{const o=m.get(e.id);if(!o||(e.u||0)>(o.u||0)||richer(e,o))m.set(e.id,e)});return[...m.values()]}
+ /* bring in the per-page files written by the previous version (data/journal/<id>.json) */
+ async function oldPages(c,sha){
+  const key="journal.dir."+c.owner+"/"+c.repo+"@"+c.branch;
+  if(!sha||localStorage.getItem(key)===sha)return;
+  const files=(await dir(c,"data/journal")).list.filter(x=>/^[\w-]+\.json$/.test(x.name)),got=[];
+  for(let i=0;i<files.length;i+=6)got.push(...await Promise.all(files.slice(i,i+6).map(async x=>nEnt(JSON.parse(await raw(c,"data/journal/"+x.name))))));
+  await putNewer(got);localStorage.setItem(key,sha);needFull=true;return true}
+ /* one tiny request (the data folder listing, with ETag) tells whether anything changed */
+ async function pull(c){
+  const d=await dir(c,"data",etag);if(!d)return false;
+  const sh=new Map(d.list.map(x=>[x.name,x.sha]));
+  const moved=await oldPages(c,sh.get("journal"));
+  const stale=NAMES.filter(n=>(sh.get(n)||null)!==(shas[n]||null));
+  const got=await Promise.all(stale.map(async n=>{if(!sh.has(n))return[n];const t=await raw(c,"data/"+n);return[n,t,parse(t),sh.get(n)]}));
+  got.forEach(([n,t,items,s])=>{shas[n]=s;rtext[n]=t;rit[n]=items||[]});
+  etag=d.tag;return stale.length>0||!!moved}
+ async function pushF(c,n,out){
+  const body={message:"Journal sync "+new Date().toISOString().slice(0,16).replace("T"," ")+" "+n,content:b64e(out)};
+  if(shas[n])body.sha=shas[n];if(c.branch)body.branch=c.branch;
+  const r=await fetch(url(c,"data/"+n),{method:"PUT",headers:hdr(c,{"Content-Type":"application/json"}),body:JSON.stringify(body)});
+  if(r.status===409||r.status===422)return false;
+  if(!r.ok)throw fail(r);
+  shas[n]=(await r.json()).content.sha;rtext[n]=out;rit[n]=parse(out);etag=null;return true}
  async function run(force){
   const c=cfg();
-  if(!c.owner||!c.repo||!c.token){set("off","Not connected.");return}
+  if(!db)return;
   if(!navigator.onLine){set("err","Offline. Changes are kept on this device and sync later.");return}
-  if(Date.now()<pause)return;
+  if(force!==true){if(Date.now()<pause)return;if(!c.token&&Date.now()-last<60000)return}
   if(busy){again=true;return}
-  busy=true;if(pend)set("busy");const out={changed:false,waiting:false};
+  last=Date.now();busy=true;if(pend||needFull)set("busy");let changed=false;
   try{
-   for(let i=0;;i++){
-    try{await cycle(c,out);break}
-    catch(e){if(!e.conflict||i>=3)throw e;etag=null;pend=true}}
-   set(out.waiting?"busy":"ok")
-  }catch(e){etag=null;pend=true;pause=Math.max(pause,Date.now()+8000);set("err",e.message==="Failed to fetch"||e.message==="Load failed"?"Network problem. Will retry.":e.message||String(e))}
-  finally{busy=false;if(out.changed){dataL.forEach(f=>f());tabsJ()}if(again){again=false;pend=true;run()}}}
- function kick(){pend=true;if(busy)again=true;clearTimeout(kt);kt=setTimeout(()=>run(true),900)}
- function start(ms){
-  run(true);clearInterval(pt);pt=setInterval(()=>{if(document.visibilityState==="visible")run()},ms||5000);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){pause=0;run()}else{pushed.clear();pend=true;run(true)}});
-  addEventListener("online",()=>{pause=0;pend=true;run(true)})}
- function reset(){etag=null;list=null;cache.clear();pushed.clear();pend=true;pause=0;if(!cfg().token)set("off","Not connected.")}
+   let done=false;
+   for(let i=0;i<4&&!done;i++){
+    const r0=rev,ch=await pull(c);
+    if(ch)remote=assemble(rit);
+    if(!pend&&!needFull){if(ch&&await putNewer(remote))changed=true;done=true;break}
+    const local=await allRaw();
+    if(rev!==r0)continue;
+    const merged=merge(remote,local.map(nEnt));
+    if(merged.length&&await putNewer(merged))changed=true;
+    if(rev!==r0)continue;
+    if(c.token){
+     const o=split(merged),outs=o.s.map((t,k)=>[shard(k),t]).filter(([n,t])=>t!==rtext[n]&&!(rtext[n]===undefined&&t.indexOf('"id"')<0));
+     if(o.l!==rtext[LIGHT])outs.push([LIGHT,o.l]); // ink files first, the small index last
+     let bad=null;for(const[n,t]of outs){if(!await pushF(c,n,t)){bad=n;break}}
+     if(bad){delete shas[bad];etag=null;continue}
+     remote=merged}
+    pend=false;needFull=false;done=true}
+   if(!done)again=true;
+   set(c.token?"ok":"ro",c.token?"":"Read-only. Add a GitHub token to save from this device.")
+  }catch(e){set("err",e.message==="Failed to fetch"||e.message==="Load failed"?"Network problem. Will retry.":e.message||String(e));pause=Math.max(pause,Date.now()+8000)}
+  finally{busy=false;if(changed){dataL.forEach(f=>f());tabsJ()}if(again){again=false;run()}}}
+ function kick(){rev++;pend=true;clearTimeout(kt);kt=setTimeout(()=>run(true),350)}
+ function start(){
+  run(true);clearInterval(pt);pt=setInterval(()=>{if(document.visibilityState==="visible")run()},2500);
+  document.addEventListener("visibilitychange",()=>run(true));
+  addEventListener("focus",()=>run());addEventListener("pageshow",()=>run(true));
+  addEventListener("online",()=>{needFull=true;run(true)})}
+ function reset(){etag=null;remote=[];shas={};rtext={};rit={};needFull=true;pause=0;last=0}
  if(BCj)BCj.onmessage=()=>dataL.forEach(f=>f());
- return{open,allRaw,putRaw,write,start,reset,run:()=>{pause=0;pend=true;return run(true)},on:f=>dataL.push(f),onStatus:f=>{statL.push(f);f(st,msg)}}
+ return{open,allRaw,putRaw,write,start,reset,cfg,state:()=>({st,msg}),run:()=>run(true),on:f=>dataL.push(f),onStatus:f=>{statL.push(f);f(st,msg)}}
 })();
 
 /* pull remote changes into the open book without disturbing what you are doing */
@@ -657,16 +656,18 @@ async function reloadD(){
 
 /* sync dialog */
 JS.onStatus((s,m)=>{
- $("sSt").textContent=s==="ok"?"Synced "+new Date().toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}):s==="busy"?(m||"Syncing…"):s==="off"?"Not connected":m;
+ $("sSt").textContent=s==="ok"?"Connected. Your data is saved to GitHub.":m;
  $("sSt").classList.toggle("bad",s==="err");
- $("syncBtn").textContent={ok:"☁ Synced",busy:"☁ Syncing…",err:"☁ ⚠ Sync",off:"☁ Sync"}[s]||"☁ Sync"});
-$("syncBtn").onclick=()=>{const r=(S.repo||DEFAULT_REPO).split("/");$("sUser").value=r[0]||"";$("sRepo").value=r[1]||"";$("sBr").value=S.branch||"";$("sTok").value=S.token||"";$("sm").classList.add("on")};
+ $("syncBtn").textContent={ok:"● Synced",busy:"● Syncing...",ro:"Set up sync",off:"Set up sync",err:"⚠ Sync issue"}[s]||"Sync";$("syncBtn").title=m});
+const openSync=()=>{const c=JS.cfg();$("sUser").value=c.owner;$("sRepo").value=c.repo;$("sBr").value=c.branch;$("sTok").value=c.token;$("sSt").textContent=JS.state().msg;$("sm").classList.add("on")};
+$("syncBtn").onclick=openSync;
+if(location.hash==="#sync")setTimeout(openSync,300);
 $("sX").onclick=()=>$("sm").classList.remove("on");
 $("sGo").onclick=()=>{
  const u=$("sUser").value.trim(),r=$("sRepo").value.trim().replace(/\.git$/,""),tok=$("sTok").value.trim();
  if(!/^[\w.-]+$/.test(u)||!/^[\w.-]+$/.test(r)||!tok){$("sSt").textContent="Enter your username, repository name and token";$("sSt").classList.add("bad");return}
  S={repo:u+"/"+r,token:tok,branch:$("sBr").value.trim()};sSave();JS.reset();JS.run()};
-$("sOff").onclick=()=>{S.token="";sSave();$("sTok").value="";JS.reset()};
+$("sOff").onclick=()=>{S.token="";sSave();$("sTok").value="";JS.reset();JS.run()};
 $("sm").addEventListener("pointerdown",e=>{if(e.target===$("sm"))$("sm").classList.remove("on")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")persistNow()});
 addEventListener("pagehide",()=>{persistNow()});
@@ -683,7 +684,7 @@ async function boot(){
  }
  await loadD(UI.sid||"lt"+((L0&&L0.cs)||0));
  ready=true;setMode(D.mode);render();
- JS.on(reloadD);JS.start(5000);
+ JS.on(reloadD);JS.start();
 }
 boot().catch(e=>{console.error(e);alert("Could not open the journal storage: "+(e&&e.message||e))});
 </script></body></html>
